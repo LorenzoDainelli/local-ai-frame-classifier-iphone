@@ -106,8 +106,8 @@ final class Movimento: ObservableObject {
     @Published private(set) var inLoop = false
     @Published private(set) var pronto = false
     @Published private(set) var rotto = false
-    let orologio = Orologio()
-    var secondi: Double { orologio.secondi }
+    let tempo = Orologio()
+    var secondi: Double { tempo.secondi }
     @Published private(set) var durata: Double = 0
     @Published private(set) var inPausa = true
 
@@ -133,7 +133,7 @@ final class Movimento: ObservableObject {
         }
         orologio = lettore.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
             guard t.isNumeric else { return }
-            MainActor.assumeIsolated { self?.orologio.secondi = t.seconds }
+            MainActor.assumeIsolated { self?.tempo.secondi = t.seconds }
         }
     }
 
@@ -299,7 +299,7 @@ final class Movimento: ObservableObject {
                     }
                     if finale {
                         self.meta = nil
-                        self.orologio.secondi = dove.seconds
+                        self.tempo.secondi = dove.seconds
                         if self.ripartire { self.ripartire = false; self.lettore.play() }
                     }
                 }
