@@ -436,7 +436,7 @@ struct Cerca: View {
                 usa { $0.persone.append(id) }
             }
         case .nodo:
-            SceltaNodo(pacchetto: pacchetto, genitore: nil) { nodo in
+            SceltaNodo(pacchetto: pacchetto, genitore: nil, annulla: { scelta = nil }) { nodo in
                 usa {
                     $0.nodo = nodo.id
                     $0.soloQui = false
@@ -501,6 +501,7 @@ struct SceltaElenco: View {
 struct SceltaNodo: View {
     let pacchetto: Pacchetto
     let genitore: Nodo?
+    let annulla: () -> Void
     let scegli: (Nodo) -> Void
     @State private var nodi: [Ramo] = []
 
@@ -509,7 +510,6 @@ struct SceltaNodo: View {
         let figli: Bool
         var id: Int64 { nodo.id }
     }
-    @Environment(\.dismiss) private var chiudi
 
     var body: some View {
         List {
@@ -526,7 +526,7 @@ struct SceltaNodo: View {
                 Group {
                     if voce.figli {
                         NavigationLink {
-                            SceltaNodo(pacchetto: pacchetto, genitore: nodo, scegli: scegli)
+                            SceltaNodo(pacchetto: pacchetto, genitore: nodo, annulla: annulla, scegli: scegli)
                         } label: {
                             VoceScelta(nome: nodo.nome, quanti: nodo.quantiColRamo)
                         }
@@ -545,7 +545,7 @@ struct SceltaNodo: View {
         .background(Tinta.superficie)
         .navigationTitle(genitore?.nome ?? "Nodo")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Annulla") { chiudi() } }
+        .toolbar { Button("Annulla") { annulla() } }
         .onAppear {
             guard nodi.isEmpty else { return }
             let figli = (try? pacchetto.archivio.nodi(figliDi: genitore?.id)) ?? []

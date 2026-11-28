@@ -745,10 +745,9 @@ struct QuadroCasuale: View {
         .overlay(alignment: .center) {
             if rotta || movimento.rotto {
                 Text(scatto.video ? "Questo video non si apre qui." : "Questa foto non si apre qui.")
-                    .font(.system(size: 13)).foregroundStyle(Tinta.carta)
+                    .font(.system(size: 13)).foregroundStyle(.primary)
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                    .environment(\.colorScheme, .dark)
+                    .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
             }
         }
         .clipped()
@@ -870,10 +869,9 @@ struct MostraCasuale: View {
                 if fermo {
                     Text("In pausa · lascia per ripartire")
                         .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Tinta.carta)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 12).frame(height: 30)
-                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                        .environment(\.colorScheme, .dark)
+                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .padding(.top, 24)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -989,6 +987,7 @@ struct MostraCasuale: View {
         }
         .frame(height: 2.5)
         .padding(.horizontal, 2)
+        .transaction { $0.animation = nil }
         .accessibilityHidden(true)
     }
 
@@ -1010,11 +1009,10 @@ struct MostraCasuale: View {
                     ForEach(persone.prefix(6)) { p in
                         HStack(spacing: 6) {
                             Volto(pacchetto: pacchetto, persona: p, lato: 22)
-                            Text(p.nome).font(.system(size: 12)).foregroundStyle(Tinta.carta).lineLimit(1)
+                            Text(p.nome).font(.system(size: 12)).foregroundStyle(.primary).lineLimit(1)
                         }
                         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
-                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                        .environment(\.colorScheme, .dark)
+                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
                     }
                 }
                 .padding(.top, 6)
@@ -1127,9 +1125,12 @@ struct MostraCasuale: View {
             }
             return
         }
-        trascorso = 0
-        guard n >= 0 else { return }
+        guard n >= 0 else {
+            trascorso = 0
+            return
+        }
         carica(intorno: n)
+        trascorso = 0
         withAnimation(.easeInOut(duration: piano ? 0.2 : 0.8)) { qui = n }
     }
 

@@ -68,9 +68,13 @@ final class GrigliaProve: XCTestCase {
                        "nella griglia ci sono ancora intestazioni (\(nome))")
     }
 
-    private func pilloleVisibili() -> Bool {
-        let tasto = app.buttons["Raccolte"].firstMatch
+    private func raccolteVisibili() -> Bool {
+        let tasto = app.buttons["raccolte"].firstMatch
         return tasto.exists && tasto.isHittable
+    }
+
+    private func senzaPillole() -> Bool {
+        !app.buttons["Tutte"].exists && !app.staticTexts["Tutte"].exists
     }
 
     private func togliAvvisi() {
@@ -149,6 +153,19 @@ final class GrigliaProve: XCTestCase {
         XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 5),
                       "il tasto indietro del nodo non torna all'elenco dei nodi")
         XCTAssertFalse(app.buttons["Indietro"].firstMatch.exists, "dopo indietro si è ancora dentro il nodo")
+        app.buttons.matching(identifier: "nodo").firstMatch.tap()
+        sleep(2)
+        let griglia = app.collectionViews.firstMatch
+        XCTAssertTrue(griglia.waitForExistence(timeout: 10))
+        griglia.swipeUp()
+        sleep(1)
+        scatta("11b-nodo-scorso")
+        let ancora = app.buttons["Indietro"].firstMatch
+        XCTAssertTrue(ancora.waitForExistence(timeout: 5), "scorrendo il tasto indietro deve restare")
+        ancora.tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 5),
+                      "anche dopo aver scorso indietro torna all'elenco dei nodi")
     }
 
     func testCuoreSulNodo() {
@@ -182,11 +199,31 @@ final class GrigliaProve: XCTestCase {
         XCTAssertFalse(app.staticTexts["COL CUORE"].exists, "tolto il cuore, il nodo resta in cima")
     }
 
-    func testRaccolteDallaPillola() {
+    func testUltimaRigaSopraLaBarra() {
+        let griglia = apri()
+        let barra = app.tabBars.firstMatch
+        XCTAssertTrue(barra.waitForExistence(timeout: 10))
+        let tutte = griglia.images.matching(NSPredicate(format: "label == 'Foto'"))
+        var giu: CGFloat = 0
+        for n in 0..<min(tutte.count, 120) {
+            let f = tutte.element(boundBy: n).frame
+            if f.width > 4, f.minY < app.frame.maxY { giu = max(giu, f.maxY) }
+        }
+        let alto = barra.frame.minY
+        let a = XCTAttachment(string: "ultima riga: \(giu) · barra: \(alto)")
+        a.name = "fondo"
+        a.lifetime = .keepAlways
+        add(a)
+        XCTAssertLessThanOrEqual(giu, alto + 1, "l'ultima riga non deve finire sotto la barra")
+        XCTAssertGreaterThan(giu, alto - 40, "l'ultima riga deve stare appena sopra la barra")
+    }
+
+    func testRaccolteDalCuore() {
         _ = apri()
-        let raccolte = app.buttons["Raccolte"].firstMatch
+        let raccolte = app.buttons["raccolte"].firstMatch
         XCTAssertTrue(raccolte.waitForExistence(timeout: 10))
-        XCTAssertTrue(raccolte.isHittable, "all'inizio le pillole devono essere visibili")
+        XCTAssertTrue(raccolte.isHittable, "il tondo col cuore deve essere in alto")
+        XCTAssertTrue(senzaPillole(), "la fila con Tutte e gli anni non deve esserci")
         raccolte.tap()
         sleep(2)
         scatta("9-raccolte")
@@ -218,11 +255,12 @@ final class GrigliaProve: XCTestCase {
         scatta("12-una-per-riga")
         controllaPeriodo("una per riga")
         let inizio = periodo().label
-        XCTAssertTrue(pilloleVisibili(), "all'inizio le pillole devono essere visibili")
+        XCTAssertTrue(raccolteVisibili(), "all'inizio il tondo delle raccolte deve essere visibile")
+        XCTAssertTrue(senzaPillole(), "la fila con Tutte e gli anni non deve esserci")
         griglia.swipeDown()
         sleep(2)
         scatta("12b-indietro-nel-tempo")
-        XCTAssertFalse(pilloleVisibili(), "scorrendo le pillole devono sparire")
+        XCTAssertTrue(raccolteVisibili(), "scorrendo il tondo delle raccolte resta")
         XCTAssertEqual(app.staticTexts["titolo"].firstMatch.label, "Scatti", "il titolo resta sopra")
         controllaPeriodo("indietro nel tempo")
         let a = XCTAttachment(string: "prima: \(inizio) · dopo: \(periodo().label)")
@@ -235,7 +273,7 @@ final class GrigliaProve: XCTestCase {
         }
         sleep(1)
         scatta("12c-di-nuovo-in-fondo")
-        XCTAssertTrue(pilloleVisibili(), "tornati all'inizio le pillole devono tornare")
+        XCTAssertTrue(raccolteVisibili(), "tornati all'inizio il tondo delle raccolte c'è ancora")
         griglia.pinch(withScale: 0.5, velocity: -1)
         sleep(1)
         scatta("13-tre-per-riga")

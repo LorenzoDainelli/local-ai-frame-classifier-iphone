@@ -122,17 +122,16 @@ struct FotoAperta: View {
                     HStack(alignment: .center, spacing: 10) {
                         Vetrino(simbolo: "chevron.left", etichetta: "Indietro") { chiudi() }
                         VStack(spacing: 1) {
-                            Text(Testi.giorno(s.giorno)).font(Carattere.piccolo).foregroundStyle(Tinta.carta)
+                            Text(Testi.giorno(s.giorno)).font(Carattere.piccolo).foregroundStyle(.primary)
                                 .lineLimit(1).minimumScaleFactor(0.8)
                             if let ora = Testi.ora(s.dataLocale) {
-                                Text(ora).font(.system(size: 12)).foregroundStyle(Tinta.carta.opacity(0.72))
+                                Text(ora).font(.system(size: 12)).foregroundStyle(.secondary)
                                     .monospacedDigit()
                             }
                         }
                         .padding(.horizontal, 18)
                         .frame(minHeight: 44)
-                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                        .environment(\.colorScheme, .dark)
+                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
                         .contentTransition(.opacity)
                         .animation(Moto.passo, value: s.id)
                         .frame(maxWidth: .infinity)
@@ -313,6 +312,7 @@ struct Pagina: View {
     let doppio: () -> Void
 
     @StateObject private var movimento = Movimento()
+    @State private var eAttiva = false
     @State private var ultimoTocco: Date?
     @State private var attesa: Task<Void, Never>?
     @State private var tieni: Task<Void, Never>?
@@ -355,7 +355,12 @@ struct Pagina: View {
         .simultaneousGesture(pizzico)
         .sensoryFeedback(.impact(weight: .medium), trigger: tenute)
         .task(id: scatto.id) { await carica() }
-        .onChange(of: attiva) { _, si in aggiorna(attiva: si) }
+        .onAppear { eAttiva = attiva }
+        .onChange(of: attiva) { _, si in
+            eAttiva = si
+            aggiorna(attiva: si)
+        }
+        .onChange(of: movimento.pronto) { _, si in if si { aggiorna(attiva: eAttiva) } }
         .onDisappear {
             attesa?.cancel()
             tieni?.cancel()
@@ -386,11 +391,10 @@ struct Pagina: View {
                     Image(systemName: "livephoto").font(.system(size: 12, weight: .semibold))
                     Text("LIVE").font(.system(size: 11, weight: .bold)).tracking(0.8)
                 }
-                .foregroundStyle(movimento.inCorso ? Tinta.arancio : Tinta.carta)
+                .foregroundStyle(movimento.inCorso ? Tinta.arancio : .primary)
                 .padding(.horizontal, 10)
                 .frame(height: 26)
-                .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                .environment(\.colorScheme, .dark)
+                .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
                 .padding(.top, Gesti.sottoLaTesta)
                 .padding(.leading, 16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -400,10 +404,9 @@ struct Pagina: View {
             if rotta || movimento.rotto {
                 Text(scatto.video ? "Questo video non si apre qui: resta la miniatura."
                                   : "Questa foto non si apre qui: resta la miniatura.")
-                    .font(.system(size: 13)).foregroundStyle(Tinta.carta)
+                    .font(.system(size: 13)).foregroundStyle(.primary)
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                    .environment(\.colorScheme, .dark)
+                    .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
                     .padding(.bottom, Gesti.sopraLaBarra + 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
@@ -558,7 +561,7 @@ struct Pagina: View {
                 await movimento.prepara(pacchetto: pacchetto, posto: m)
             }
         }
-        aggiorna(attiva: attiva)
+        aggiorna(attiva: eAttiva)
     }
 
     private func aggiorna(attiva: Bool) {
@@ -616,11 +619,10 @@ struct ComandiVideo: View {
             }
         }
         .animation(Moto.molla, value: tocco)
-        .foregroundStyle(Tinta.carta)
+        .foregroundStyle(.primary)
         .padding(.horizontal, tocco ? 16 : 6)
         .padding(.vertical, tocco ? 8 : 2)
-        .vetro(Capsule(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-        .environment(\.colorScheme, .dark)
+        .vetro(Capsule(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false)
         .frame(maxWidth: 560)
     }
 }

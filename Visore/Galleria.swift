@@ -282,12 +282,12 @@ struct GrigliaGiorni: View {
     @AppStorage("visore.livello") private var livello = 1
     @AppStorage("visore.proporzioni") private var proporzioni = false
     @State private var visto: Int64 = 0
+    @State private var sottoBarra: CGFloat = 94
     @State private var timone = Timone()
     @State private var etichetta: String?
     @State private var giu = true
     @State private var anteprima: Scatto?
     @State private var compatta = false
-    @State private var anno: String?
     @State private var altoTesta: CGFloat = 0
     @State private var dal: String?
     @State private var al: String?
@@ -321,9 +321,12 @@ struct GrigliaGiorni: View {
                           perGiorno: elenco.perGiorno, livello: i, proporzioni: proporzioni,
                           cuori: cassetto.cuori, scelti: scelti, visto: visto,
                           cima: comeIPhone ? AnyView(vuotoIPhone) : AnyView(sopra(linea)),
-                          fondo: scelti == nil ? 100 : 160, timone: timone, azioni: azioniGriglia(linea),
+                          fondo: scelti == nil ? sottoBarra + 6 : 160, timone: timone, azioni: azioniGriglia(linea),
                           rovescio: comeIPhone, sottoTesta: comeIPhone ? altoTesta : 0)
                 .ignoresSafeArea(.container, edges: .vertical)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { nuovo in
+            if abs(nuovo - sottoBarra) > 0.5 { sottoBarra = nuovo }
         }
         .overlay(alignment: .top) {
             if comeIPhone { testaIPhone(linea, per) }
@@ -346,9 +349,15 @@ struct GrigliaGiorni: View {
         }
         .onChange(of: cima) { _, _ in
             timone.inCima()
-            anno = nil
         }
-        .testaCompatta(titolo, visibile: compatta && !comeIPhone, indietro: torna) { azioni }
+        .testaCompatta(titolo, visibile: compatta && !comeIPhone, spazioIndietro: torna != nil) { azioni }
+        .overlay(alignment: .topLeading) {
+            if let torna, !comeIPhone {
+                Tondo(simbolo: "chevron.left", etichetta: "Indietro") { torna() }
+                    .padding(.leading, 12)
+                    .padding(.top, 6)
+            }
+        }
         .background(Tinta.fondo.ignoresSafeArea())
         .senzaBarraDiSistema()
         .overlay {
@@ -399,10 +408,10 @@ struct GrigliaGiorni: View {
 
     private func testaIPhone(_ linea: Linea, _ per: Int) -> some View {
         TestaFoto(titolo: titolo, data: conPeriodo && !elenco.scatti.isEmpty ? Testi.arco(dal, al, per) : nil,
-                  conteggio: sottotitoloVero, nascosto: compatta) {
+                  conteggio: radice ? nil : sottotitoloVero, nascosto: compatta) {
             azioni
         } sotto: {
-            pillole(linea)
+            EmptyView()
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nuovo in
             if abs(nuovo - altoTesta) > 0.5 { altoTesta = nuovo }
@@ -411,8 +420,7 @@ struct GrigliaGiorni: View {
 
     private func sopra(_ linea: Linea) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Testa(titolo: titolo, sottotitolo: sottotitoloVero, indietro: torna) { azioni }
-            if radice { pillole(linea) }
+            Testa(titolo: titolo, sottotitolo: sottotitoloVero, spazioIndietro: torna != nil) { azioni }
             if let testa { testa }
             if elenco.scatti.isEmpty {
                 Vuoto(titolo: "Nessuna foto", testo: vuota)
@@ -487,35 +495,8 @@ struct GrigliaGiorni: View {
                 .buttonStyle(Premuto())
             }
             if let menu { menu }
-            if radice { AzioniDiTesta() }
+            if radice { AzioniDiTesta(raccolte: true) }
         }
-    }
-
-    private func pillole(_ linea: Linea) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                Collegamento(TutteLeRaccolte()) {
-                    Pillola(testo: "Raccolte", simbolo: "heart")
-                }
-                .buttonStyle(Premuto())
-                Rectangle().fill(Tinta.linea).frame(width: 0.5, height: 20).padding(.horizontal, 4)
-                Button {
-                    anno = nil
-                    timone.inCima()
-                } label: { Pillola(testo: "Tutte", scelta: anno == nil) }
-                .buttonStyle(Premuto())
-                ForEach(linea.anni, id: \.anno) { a in
-                    Button {
-                        anno = a.anno
-                        if let i = linea.giorni.firstIndex(where: { $0.hasPrefix(a.anno) }) { vai(i, linea) }
-                    } label: { Pillola(testo: a.anno, scelta: anno == a.anno) }
-                    .buttonStyle(Premuto())
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-        .scrollIndicators(.hidden)
-        .padding(.bottom, 4)
     }
 
     private func quanteDel(_ gruppo: GruppoDelGiorno) -> Int {

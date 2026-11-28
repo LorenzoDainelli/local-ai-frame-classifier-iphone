@@ -217,9 +217,11 @@ struct NodoVista: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 38, height: 38)
                 .vetro(Circle(), interattivo: true)
-                .contentShape(Circle())
+                .frame(width: 46, height: 46)
+                .contentShape(Rectangle())
         }
         .buttonStyle(Premuto(quanto: 0.9))
+        .padding(-4)
         .sensoryFeedback(.impact(weight: .light), trigger: acceso)
         .accessibilityLabel(acceso ? "Togli dai nodi col cuore" : "Metti tra i nodi col cuore")
         .accessibilityIdentifier("cuore-nodo")

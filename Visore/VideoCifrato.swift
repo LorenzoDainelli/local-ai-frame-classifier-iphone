@@ -101,6 +101,7 @@ final class Movimento: ObservableObject {
     private var fineGiro: NSObjectProtocol?
     private var orologio: Any?
     private var stato: NSKeyValueObservation?
+    private var attesa: NSKeyValueObservation?
 
     init() {
         lettore.isMuted = true
@@ -183,10 +184,50 @@ final class Movimento: ObservableObject {
         lettore.insert(elemento, after: nil)
         inLoop = inAnello
         inCorso = true
-        lettore.play()
+        let quale = ObjectIdentifier(elemento)
+        attesa = elemento.observe(\.status, options: [.initial, .new]) { [weak self] elemento, _ in
+            let stato = elemento.status
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.qui(quale) else { return }
+                    switch stato {
+                    case .readyToPlay:
+                        self.attesa = nil
+                        self.avvia(quale)
+                    case .failed:
+                        self.attesa = nil
+                        self.lettore.play()
+                    default:
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    private func qui(_ quale: ObjectIdentifier) -> Bool {
+        inCorso && lettore.currentItem.map(ObjectIdentifier.init) == quale
+    }
+
+    private func avvia(_ quale: ObjectIdentifier) {
+        guard lettore.rate == 0 else { return }
+        guard lettore.status == .readyToPlay else {
+            lettore.play()
+            return
+        }
+        lettore.preroll(atRate: 1) { [weak self] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.qui(quale) else { return }
+                    self.lettore.play()
+                }
+            }
+        }
     }
 
     func ferma() {
+        attesa = nil
+        lettore.cancelPendingPrerolls()
         lettore.pause()
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
         fineGiro = nil

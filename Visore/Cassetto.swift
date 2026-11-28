@@ -327,18 +327,36 @@ struct RaccoltaVista: View {
 
 struct CuoreGrande: View {
     let colpi: Int
+    @State private var fase = 0
+    @State private var giro: Task<Void, Never>?
 
     var body: some View {
         Image(systemName: "heart.fill")
             .font(.system(size: 110))
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.4), radius: 12)
+            .scaleEffect(fase == 0 ? 0.5 : fase == 1 ? 1 : 1.15)
+            .opacity(fase == 1 ? 1 : 0)
             .allowsHitTesting(false)
-            .phaseAnimator([0, 1, 2], trigger: colpi) { v, fase in
-                v.scaleEffect(fase == 0 ? 0.5 : fase == 1 ? 1 : 1.15)
-                    .opacity(fase == 1 ? 1 : 0)
-            } animation: { fase in
-                fase == 1 ? .spring(duration: 0.3, bounce: 0.45) : .easeOut(duration: 0.35).delay(fase == 2 ? 0.35 : 0)
+            .accessibilityHidden(true)
+            .onChange(of: colpi) { _, _ in mostra() }
+            .onDisappear {
+                giro?.cancel()
+                fase = 0
             }
+    }
+
+    private func mostra() {
+        giro?.cancel()
+        fase = 0
+        withAnimation(.spring(duration: 0.3, bounce: 0.45)) { fase = 1 }
+        giro = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.35)) { fase = 2 }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            fase = 0
+        }
     }
 }

@@ -28,8 +28,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   galleggiano: tasti tondi, vetrini sopra le foto, barra in basso, barra della scelta,
   annunci, pillole, testa compatta (sfumata). È lo stesso vetro della barra di iPhone
   (`regular`), uguale in tutta l'app; dentro il vetro scritte e simboli usano i colori di
-  sistema (`.primary`), così si leggono sopra le foto chiare e scure. Solo sopra una foto o
-  un video aperti si usa il vetro chiaro (`suFoto`). Nella foto aperta anche data e ora stanno in una pillola di vetro. Mai sul contenuto (righe, carte,
+  sistema (`.primary`), così si leggono sopra le foto chiare e scure. Anche sopra una foto o
+  un video aperti e in A caso è lo stesso vetro, mai un vetro chiaro né scuro forzato. Nella foto aperta anche data e ora stanno in una pillola di vetro. Mai sul contenuto (righe, carte,
   pillole dei filtri). Spento, o con «Riduci trasparenza», o prima di iOS 26: tornano i pezzi
   pieni di prima. Il tasto A caso diventa vetro arancio. Tutto il vetro è **vivo** come il
   pallino delle barre di iOS 26: al tocco si gonfia, fa da lente e rimbalza.
@@ -73,24 +73,28 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   tre interruttori (prima i preferiti, audio dei video, ricomincia alla fine) e il ritmo
   (3, 5 o 8 secondi). In fondo il numero di scatti corre verso quello nuovo e il tasto
   «Mescola e guarda» parte. La mostra è nera, a tutto schermo, come le storie: barre in
-  alto a gruppi di dieci, tocco a destra avanti, a sinistra indietro, al centro nasconde i
+  alto a gruppi di dieci (si riempiono solo col tempo, senza animazioni: quella finita resta
+  piena e non riparte mai da capo), tocco a destra avanti, a sinistra indietro, al centro nasconde i
   comandi, tenere premuto ferma, due tocchi mettono il cuore, giù chiude. Le foto si muovono
-  piano, i video e le Live partono da soli, l'audio sale piano.
+  piano, i video e le Live partono da soli, l'audio sale piano. Un video parte solo quando
+  è pronto e caricato (niente scatti all'inizio), anche l'ultimo della fila.
 - **Scatti**, come l'app Foto di iPhone: lo scatto più nuovo è in basso a destra, quello prima
   alla sua sinistra, e così via; i più vecchi stanno sopra. La griglia si apre dal fondo, con
   gli ultimi scatti in vista, e salendo si torna indietro nel tempo. Non ci sono più
   intestazioni di giorni, mesi o anni: le foto stanno tutte attaccate, in una griglia sola.
   In cima restano fermi il titolo serif «Scatti», sotto la data di quello che si vede e a destra
-  i tasti (lente, ingranaggio, A caso); le foto scorrono sotto. Niente barra sfocata: solo una
-  **sfumatura scura** (`SfumaturaScura`, nero dal 62% a niente) che sparisce verso il basso,
+  i tasti (tondo col cuore per le Raccolte, lente, ingranaggio, A caso); le foto scorrono sotto. Niente barra sfocata: solo una
+  **sfumatura scura** (`SfumaturaScura`, nero dal 62% a niente) che sparisce verso il basso
+  e anche verso destra, così sta sotto le scritte ma non sotto i tasti di vetro, che restano
+  uguali alla barra in basso (con il titolo in mezzo la sfumatura sta al centro),
   con titolo e data **bianchi** e un'ombra leggera, perché si leggano sopra ogni foto. La
   stessa sfumatura e le stesse scritte bianche stanno nella testa compatta di tutte le
   altre pagine (persona, nodo, raccolte), così tutte le teste sono uguali. La data segue lo schermo e cambia con le cifre che
   scivolano: un giorno «12 Nov 2026», lo stesso mese «8–12 Nov 2026», due mesi
   «28 Ott – 3 Nov 2026», due anni «28 Dic 2025 – 3 Gen 2026»; a 15 per riga i mesi
-  («Ott–Nov 2026»), a 31 gli anni («2025–2026»). Sotto la data ci sono il conteggio e le
-  pillole «Raccolte», «Tutte» e gli anni: appena si sale di circa una riga spariscono sfumando,
-  e tornano quando si è di nuovo in fondo. Si pizzica come in Foto di iPhone: 1, 3, 5 (di base),
+  («Ott–Nov 2026»), a 31 gli anni («2025–2026»). Sotto la data non c'è altro: niente
+  conteggio e niente fila di pillole. L'ultima riga di foto finisce appena sopra la barra in
+  basso (si usa l'altezza vera della barra), mai sotto. Si pizzica come in Foto di iPhone: 1, 3, 5 (di base),
   15 o 31 foto per riga. Mentre pizzichi non si ingrandisce mai la pagina: ogni foto si sposta
   e cambia misura un poco alla volta fra il suo posto di prima e quello del livello nuovo,
   seguendo le dita. La griglia non scorre e non trema; la foto sotto le dita resta sotto le
@@ -110,7 +114,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   - **un tocco** nasconde o rimostra tutto. Da nascosto lo sfondo diventa nero;
   - **tenendo premuto** la live photo si muove finché tieni. Compare la scritta LIVE, che
     diventa arancio mentre si muove;
-  - due tocchi mettono il cuore grande;
+  - due tocchi mettono il cuore grande, che compare con una molla e sparisce da solo dopo
+    meno di un secondo (anche in A caso);
   - giù di scatto chiude, su apre le informazioni;
   - si apre e si chiude con lo zoom dalla miniatura.
   - **video**: una sola riga di vetro, play/pausa a sinistra, la barra al centro, audio a
@@ -138,7 +143,11 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   In alto a destra, prima del «…», il **cuore** in un tondo di vetro: acceso è arancio.
   I nodi col cuore compaiono in cima alla pagina Nodi sotto «Col cuore», nell'ordine in cui
   sono stati messi, poi «Tutti». Il cuore dei nodi resta sull'iPhone, uno per archivio.
-  Il tasto «Indietro» toglie un passo dalla strada della sua sezione.
+  Il tasto «Indietro» toglie un passo dalla strada della sua sezione. Nelle griglie (nodi,
+  persone, raccolte) è un tondo di vetro con la freccia, fermo in alto a sinistra sopra la
+  griglia, e non scorre con le foto: così si preme sempre, anche nei nodi più grandi e dopo
+  aver scorso. La testa gli lascia il posto. Il cuore del nodo si preme in un'area più
+  grande del tondo.
 - **Persone**: in cima «Le più presenti», quattro volti con l'anello arancio che si riempie
   secondo quante foto hanno. Poi tutte dalla A alla Z, divise per lettera, con l'indice delle
   lettere a destra da toccare o strisciare. Al tocco il volto prende l'anello arancio.

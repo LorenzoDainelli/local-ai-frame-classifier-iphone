@@ -160,12 +160,11 @@ struct Vetrino: View {
         Button(action: azione) {
             Image(systemName: simbolo)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(acceso ? Tinta.arancio : Tinta.carta)
+                .foregroundStyle(acceso ? Tinta.arancio : .primary)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: acceso)
                 .frame(width: 44, height: 44)
-                .vetro(Circle(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-                .environment(\.colorScheme, .dark)
+                .vetro(Circle(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false)
                 .contentShape(Circle())
         }
         .buttonStyle(Premuto(quanto: 0.88))
@@ -227,10 +226,14 @@ struct Testa<Azioni: View>: View {
     let titolo: String
     var sottotitolo: String? = nil
     var indietro: (() -> Void)? = nil
+    var spazioIndietro = false
     @ViewBuilder var azioni: () -> Azioni
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if indietro == nil, spazioIndietro {
+                Color.clear.frame(height: 40)
+            }
             if let indietro {
                 Button(action: indietro) {
                     HStack(spacing: 4) {
@@ -245,7 +248,7 @@ struct Testa<Azioni: View>: View {
             }
             HStack(alignment: .center, spacing: 8) {
                 Text(titolo)
-                    .font(indietro == nil ? Carattere.titolo : Carattere.titoletto.leading(.tight))
+                    .font(indietro == nil && !spazioIndietro ? Carattere.titolo : Carattere.titoletto.leading(.tight))
                     .foregroundStyle(Tinta.ink)
                     .lineLimit(3)
                     .minimumScaleFactor(0.8)
@@ -267,10 +270,16 @@ struct Testa<Azioni: View>: View {
 struct TestaCompatta<Azioni: View>: View {
     let titolo: String
     var indietro: (() -> Void)? = nil
+    var spazioIndietro = false
     @ViewBuilder var azioni: () -> Azioni
+
+    private var inMezzo: Bool { indietro != nil || spazioIndietro }
 
     var body: some View {
         HStack(spacing: 8) {
+            if indietro == nil, spazioIndietro {
+                Color.clear.frame(width: 38, height: 38)
+            }
             if let indietro {
                 Button(action: indietro) {
                     Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
@@ -283,23 +292,34 @@ struct TestaCompatta<Azioni: View>: View {
             }
             Text(titolo).font(Carattere.piccolo).foregroundStyle(.white).lineLimit(1)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                .frame(maxWidth: .infinity, alignment: indietro == nil ? .leading : .center)
+                .frame(maxWidth: .infinity, alignment: inMezzo ? .center : .leading)
             azioni()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background { FondoTesta() }
+        .background { FondoTesta(titoloInMezzo: inMezzo) }
     }
 }
 
 struct FondoTesta: View {
+    var titoloInMezzo = false
+
     var body: some View {
-        SfumaturaScura(sotto: 22)
+        SfumaturaScura(sotto: 22, titoloInMezzo: titoloInMezzo)
     }
 }
 
 struct SfumaturaScura: View {
     var sotto: CGFloat = 40
+    var titoloInMezzo = false
+
+    private var dove: [Gradient.Stop] {
+        titoloInMezzo
+            ? [.init(color: .clear, location: 0.14), .init(color: .black, location: 0.32),
+               .init(color: .black, location: 0.6), .init(color: .clear, location: 0.78)]
+            : [.init(color: .black, location: 0), .init(color: .black, location: 0.36),
+               .init(color: .clear, location: 0.6)]
+    }
 
     var body: some View {
         LinearGradient(stops: [.init(color: .black.opacity(0.62), location: 0),
@@ -307,6 +327,7 @@ struct SfumaturaScura: View {
                                .init(color: .black.opacity(0.16), location: 0.75),
                                .init(color: .black.opacity(0), location: 1)],
                        startPoint: .top, endPoint: .bottom)
+            .mask(LinearGradient(stops: dove, startPoint: .leading, endPoint: .trailing))
             .padding(.bottom, -sotto)
             .ignoresSafeArea(edges: .top)
             .allowsHitTesting(false)
@@ -317,12 +338,13 @@ struct ConTestaCompatta<Azioni: View>: ViewModifier {
     let titolo: String
     let visibile: Bool
     var indietro: (() -> Void)?
+    var spazioIndietro = false
     @ViewBuilder var azioni: () -> Azioni
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if visibile {
-                TestaCompatta(titolo: titolo, indietro: indietro, azioni: azioni)
+                TestaCompatta(titolo: titolo, indietro: indietro, spazioIndietro: spazioIndietro, azioni: azioni)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -332,8 +354,10 @@ struct ConTestaCompatta<Azioni: View>: ViewModifier {
 
 extension View {
     func testaCompatta<A: View>(_ titolo: String, visibile: Bool, indietro: (() -> Void)? = nil,
+                                spazioIndietro: Bool = false,
                                 @ViewBuilder azioni: @escaping () -> A) -> some View {
-        modifier(ConTestaCompatta(titolo: titolo, visibile: visibile, indietro: indietro, azioni: azioni))
+        modifier(ConTestaCompatta(titolo: titolo, visibile: visibile, indietro: indietro,
+                                  spazioIndietro: spazioIndietro, azioni: azioni))
     }
 
     func segueLaTesta(_ compatta: Binding<Bool>) -> some View {
@@ -488,10 +512,9 @@ struct FacciaVetrino: View {
     var body: some View {
         Image(systemName: simbolo)
             .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(Tinta.carta)
+            .foregroundStyle(.primary)
             .frame(width: 44, height: 44)
-            .vetro(Circle(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false, suFoto: true)
-            .environment(\.colorScheme, .dark)
+            .vetro(Circle(), interattivo: true, ripiego: .ultraThinMaterial, bordo: false)
             .contentShape(Circle())
     }
 }
@@ -583,8 +606,8 @@ enum Vetro {
     }
 
     @available(iOS 26.0, *)
-    static func vetro(suFoto: Bool, tinta: Color?, interattivo: Bool) -> Glass {
-        let base = (suFoto ? Glass.clear : Glass.regular).tint(tinta)
+    static func vetro(tinta: Color?, interattivo: Bool) -> Glass {
+        let base = Glass.regular.tint(tinta)
         return interattivo ? base.interactive() : base
     }
 }
@@ -596,14 +619,13 @@ struct ConVetro<Forma: Shape>: ViewModifier {
     var ripiego: AnyShapeStyle
     var bordo: Bool
     var ombra: Bool
-    var suFoto: Bool
     @AppStorage(Vetro.chiave) private var scelto = true
     @Environment(\.accessibilityReduceTransparency) private var poca
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), scelto, !poca {
-            content.glassEffect(Vetro.vetro(suFoto: suFoto, tinta: tinta, interattivo: interattivo), in: forma)
+            content.glassEffect(Vetro.vetro(tinta: tinta, interattivo: interattivo), in: forma)
         } else {
             content
                 .background(ripiego, in: forma)
@@ -629,15 +651,13 @@ struct GruppoDiVetro<Dentro: View>: View {
 
 extension View {
     func vetro<F: Shape, S: ShapeStyle>(_ forma: F, tinta: Color? = nil, interattivo: Bool = false,
-                                        ripiego: S, bordo: Bool = true, ombra: Bool = false,
-                                        suFoto: Bool = false) -> some View {
+                                        ripiego: S, bordo: Bool = true, ombra: Bool = false) -> some View {
         modifier(ConVetro(forma: forma, tinta: tinta, interattivo: interattivo, ripiego: AnyShapeStyle(ripiego),
-                          bordo: bordo, ombra: ombra, suFoto: suFoto))
+                          bordo: bordo, ombra: ombra))
     }
 
     func vetro<F: Shape>(_ forma: F, tinta: Color? = nil, interattivo: Bool = false,
-                         bordo: Bool = true, ombra: Bool = false, suFoto: Bool = false) -> some View {
-        vetro(forma, tinta: tinta, interattivo: interattivo, ripiego: Tinta.superficie, bordo: bordo, ombra: ombra,
-              suFoto: suFoto)
+                         bordo: Bool = true, ombra: Bool = false) -> some View {
+        vetro(forma, tinta: tinta, interattivo: interattivo, ripiego: Tinta.superficie, bordo: bordo, ombra: ombra)
     }
 }

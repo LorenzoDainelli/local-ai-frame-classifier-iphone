@@ -120,6 +120,8 @@ final class StatoVisore: ObservableObject {
         occupato = true
         errore = nil
         Task.detached(priority: .userInitiated) {
+            async let giaPronto: Pacchetto? = Deposito.c_e
+                ? (try? Pacchetto(cartella: Deposito.interna, password: password)) : nil
             var nuova: URL?
             if let sorgente {
                 let accesso = sorgente.startAccessingSecurityScopedResource()
@@ -143,9 +145,14 @@ final class StatoVisore: ObservableObject {
                         Deposito.scarta(nuova)
                         throw error
                     }
+                    _ = await giaPronto
                     try Deposito.sostituisci(con: nuova)
+                    p = try Pacchetto(cartella: Deposito.interna, password: password)
+                } else if let pronto = await giaPronto {
+                    p = pronto
+                } else {
+                    p = try Pacchetto(cartella: Deposito.interna, password: password)
                 }
-                p = try Pacchetto(cartella: Deposito.interna, password: password)
                 if scritta { Portachiavi.salva(password: password, cartella: sorgente) }
                 await MainActor.run {
                     Attesa.giusta()
@@ -675,11 +682,17 @@ struct Galleria: View {
 }
 
 struct AzioniDiTesta: View {
+    var raccolte = false
     @EnvironmentObject var interfaccia: Interfaccia
+    @Environment(\.vaiA) private var vai
 
     var body: some View {
         GruppoDiVetro {
             HStack(spacing: 8) {
+                if raccolte {
+                    Tondo(simbolo: "heart", etichetta: "Raccolte") { vai?(TutteLeRaccolte()) }
+                        .accessibilityIdentifier("raccolte")
+                }
                 Tondo(simbolo: "magnifyingglass", etichetta: "Cerca") { interfaccia.cerca = true }
                 Tondo(simbolo: "gearshape", etichetta: "Impostazioni") { interfaccia.impostazioni = true }
                 TastoCasuale { interfaccia.casuale = true }
