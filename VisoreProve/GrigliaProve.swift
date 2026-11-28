@@ -216,15 +216,14 @@ final class GrigliaProve: XCTestCase {
         add(a)
         XCTAssertGreaterThan(giu, 0, "nella griglia non c'è nessuna foto")
         XCTAssertLessThanOrEqual(giu, alto + 1, "l'ultima riga non deve finire sotto la barra")
-        var su = CGFloat.greatestFiniteMagnitude
-        for n in 0..<min(tutte.count, 120) {
-            let f = tutte.element(boundBy: n).frame
-            if f.width > 4 { su = min(su, f.minY) }
-        }
-        let piene = su < griglia.frame.minY + 1
-        if piene {
-            XCTAssertGreaterThan(giu, alto - 40, "l'ultima riga deve stare appena sopra la barra")
-        }
+        let spazio = CGFloat(Double(griglia.value as? String ?? "") ?? -1)
+        let sotto = app.frame.maxY - alto
+        let b = XCTAttachment(string: "spazio sotto la griglia: \(spazio) · sotto la barra: \(sotto)")
+        b.name = "spazio"
+        b.lifetime = .keepAlways
+        add(b)
+        XCTAssertGreaterThanOrEqual(spazio, sotto, "l'ultima riga non deve finire sotto la barra")
+        XCTAssertLessThanOrEqual(spazio, sotto + 12, "l'ultima riga deve stare appena sopra la barra, senza una riga vuota")
     }
 
     func testRaccolteDalCuore() {

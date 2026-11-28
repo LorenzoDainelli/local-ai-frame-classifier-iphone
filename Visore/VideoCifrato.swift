@@ -7,11 +7,11 @@ import VisoreKit
 final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
 
     static let schema = "visore-cifrato"
-    private static let pezzo = 256 * 1024
+    private static let pezzo = 1024 * 1024
 
     let lettore: LettoreCifrato
     let asset: AVURLAsset
-    private let coda = DispatchQueue(label: "visore.video")
+    private let coda = DispatchQueue(label: "visore.video", qos: .userInitiated)
     private let tipo: String
 
     init(pacchetto: Pacchetto, posto: String) throws {
@@ -25,6 +25,7 @@ final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
     }
 
     private var attese: [AVAssetResourceLoadingRequest] = []
+    private var turno = 0
     private var alLavoro = false
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
@@ -53,8 +54,16 @@ final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
 
     private func unPasso() {
         attese.removeAll { $0.isCancelled || $0.isFinished }
-        guard let richiesta = attese.last, let dati = richiesta.dataRequest else {
+        guard !attese.isEmpty else {
             alLavoro = false
+            return
+        }
+        turno = (turno + 1) % attese.count
+        let richiesta = attese[turno]
+        guard let dati = richiesta.dataRequest else {
+            attese.remove(at: turno)
+            richiesta.finishLoading()
+            coda.async { [weak self] in self?.unPasso() }
             return
         }
         let fine = dati.requestsAllDataToEndOfResource
@@ -62,24 +71,29 @@ final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
             : min(lettore.dimensione, Int(dati.requestedOffset) + dati.requestedLength)
         let dove = max(Int(dati.currentOffset), Int(dati.requestedOffset))
         if dove >= fine {
-            attese.removeLast()
+            attese.remove(at: turno)
             richiesta.finishLoading()
         } else {
             do {
-                let pezzo = try lettore.leggi(da: dove, quanti: min(VideoCifrato.pezzo, fine - dove))
+                let finoA = min(fine, (dove / VideoCifrato.pezzo + 1) * VideoCifrato.pezzo)
+                let pezzo = try lettore.leggi(da: dove, quanti: finoA - dove)
                 if pezzo.isEmpty {
-                    attese.removeLast()
+                    attese.remove(at: turno)
                     richiesta.finishLoading()
                 } else {
                     dati.respond(with: pezzo)
                 }
             } catch {
-                attese.removeLast()
+                attese.remove(at: turno)
                 richiesta.finishLoading(with: error)
             }
         }
         coda.async { [weak self] in self?.unPasso() }
     }
+}
+
+final class Orologio: ObservableObject {
+    @Published var secondi: Double = 0
 }
 
 @MainActor
@@ -92,7 +106,8 @@ final class Movimento: ObservableObject {
     @Published private(set) var inLoop = false
     @Published private(set) var pronto = false
     @Published private(set) var rotto = false
-    @Published private(set) var secondi: Double = 0
+    let orologio = Orologio()
+    var secondi: Double { orologio.secondi }
     @Published private(set) var durata: Double = 0
     @Published private(set) var inPausa = true
 
@@ -106,7 +121,7 @@ final class Movimento: ObservableObject {
     init() {
         lettore.isMuted = true
         lettore.actionAtItemEnd = .pause
-        lettore.automaticallyWaitsToMinimizeStalling = false
+        lettore.automaticallyWaitsToMinimizeStalling = true
         stato = lettore.observe(\.rate, options: [.initial, .new]) { [weak self] lettore, _ in
             let fermo = lettore.rate == 0
             DispatchQueue.main.async {
@@ -118,7 +133,7 @@ final class Movimento: ObservableObject {
         }
         orologio = lettore.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
             guard t.isNumeric else { return }
-            MainActor.assumeIsolated { self?.secondi = t.seconds }
+            MainActor.assumeIsolated { self?.orologio.secondi = t.seconds }
         }
     }
 
@@ -193,7 +208,7 @@ final class Movimento: ObservableObject {
                     switch stato {
                     case .readyToPlay:
                         self.attesa = nil
-                        self.avvia(quale)
+                        self.avvia()
                     case .failed:
                         self.attesa = nil
                         self.lettore.play()
@@ -209,25 +224,13 @@ final class Movimento: ObservableObject {
         inCorso && lettore.currentItem.map(ObjectIdentifier.init) == quale
     }
 
-    private func avvia(_ quale: ObjectIdentifier) {
+    private func avvia() {
         guard lettore.rate == 0 else { return }
-        guard lettore.status == .readyToPlay else {
-            lettore.play()
-            return
-        }
-        lettore.preroll(atRate: 1) { [weak self] _ in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.qui(quale) else { return }
-                    self.lettore.play()
-                }
-            }
-        }
+        lettore.play()
     }
 
     func ferma() {
         attesa = nil
-        lettore.cancelPendingPrerolls()
         lettore.pause()
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
         fineGiro = nil
@@ -296,7 +299,7 @@ final class Movimento: ObservableObject {
                     }
                     if finale {
                         self.meta = nil
-                        self.secondi = dove.seconds
+                        self.orologio.secondi = dove.seconds
                         if self.ripartire { self.ripartire = false; self.lettore.play() }
                     }
                 }

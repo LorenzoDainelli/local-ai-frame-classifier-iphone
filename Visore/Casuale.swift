@@ -1105,7 +1105,7 @@ struct MostraCasuale: View {
         }
         if coda.indices.contains(i + 1), let s = scatti[coda[i + 1]], !s.video {
             let p = pacchetto
-            Task { _ = await Originali.tutti.carica(p, s.posto) }
+            Task { _ = await Originali.tutti.carica(p, s.posto, presto: false) }
         }
     }
 

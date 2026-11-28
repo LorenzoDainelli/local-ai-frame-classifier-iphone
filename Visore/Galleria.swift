@@ -321,7 +321,7 @@ struct GrigliaGiorni: View {
                           perGiorno: elenco.perGiorno, livello: i, proporzioni: proporzioni,
                           cuori: cassetto.cuori, scelti: scelti, visto: visto,
                           cima: comeIPhone ? AnyView(vuotoIPhone) : AnyView(sopra(linea)),
-                          fondo: scelti == nil ? sottoBarra + 6 : 160, timone: timone, azioni: azioniGriglia(linea),
+                          fondo: sottoBarra + (scelti == nil ? 6 : 160), timone: timone, azioni: azioniGriglia(linea),
                           rovescio: comeIPhone, sottoTesta: comeIPhone ? altoTesta : 0)
                 .ignoresSafeArea(.container, edges: .vertical)
         }

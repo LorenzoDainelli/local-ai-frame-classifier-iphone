@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 import VisoreKit
@@ -20,26 +21,87 @@ enum Gesti {
     @MainActor static var sottoLaTesta: CGFloat { bordi.top + 62 }
 }
 
+@MainActor
 final class Originali {
     static let tutti = Originali()
     private let cache = NSCache<NSString, UIImage>()
+    private let intere = NSCache<NSString, UIImage>()
+    private var inViaggio: [NSString: Task<UIImage?, Never>] = [:]
 
-    init() { cache.countLimit = 3 }
+    init() {
+        cache.totalCostLimit = 320 * 1024 * 1024
+        intere.countLimit = 1
+    }
 
-    func sfuma() { cache.removeAllObjects() }
+    static var lato: CGFloat {
+        let s = UIScreen.main.nativeBounds
+        return max(s.width, s.height)
+    }
 
-    func pronto(_ posto: String) -> UIImage? { cache.object(forKey: posto as NSString) }
+    func sfuma() {
+        cache.removeAllObjects()
+        intere.removeAllObjects()
+    }
 
-    func carica(_ pacchetto: Pacchetto, _ posto: String) async -> UIImage? {
-        if let fatto = pronto(posto) { return fatto }
-        let immagine = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+    private func chiave(_ posto: String, _ intera: Bool) -> NSString {
+        (intera ? "\(posto)#intera" : posto) as NSString
+    }
+
+    func pronto(_ posto: String, intera: Bool = false) -> UIImage? {
+        if let fatta = intere.object(forKey: chiave(posto, true)) { return fatta }
+        return intera ? nil : cache.object(forKey: chiave(posto, false))
+    }
+
+    func carica(_ pacchetto: Pacchetto, _ posto: String, intera: Bool = false, presto: Bool = true) async -> UIImage? {
+        if let fatto = pronto(posto, intera: intera) { return fatto }
+        let k = chiave(posto, intera)
+        if let gia = inViaggio[k] { return await gia.value }
+        let lato: CGFloat? = intera ? nil : Originali.lato
+        let lavoro = Task.detached(priority: presto ? .userInitiated : .utility) { () -> UIImage? in
             guard let dati = try? pacchetto.apri(posto) else { return nil }
-            var regole = UIImageReader.Configuration()
-            regole.prefersHighDynamicRange = true
-            return UIImageReader(configuration: regole).image(data: dati)?.preparingForDisplay()
-        }.value
-        if let immagine { cache.setObject(immagine, forKey: posto as NSString) }
+            return Originali.decodifica(dati, lato: lato)
+        }
+        inViaggio[k] = lavoro
+        let immagine = await lavoro.value
+        inViaggio[k] = nil
+        if let immagine {
+            let peso = Int(immagine.size.width * immagine.scale * immagine.size.height * immagine.scale) * 8
+            if intera { intere.setObject(immagine, forKey: k) } else { cache.setObject(immagine, forKey: k, cost: peso) }
+        }
         return immagine
+    }
+
+    nonisolated static func decodifica(_ dati: Data, lato: CGFloat?) -> UIImage? {
+        if let lato, let fonte = CGImageSourceCreateWithData(dati as CFData, nil),
+           let cg = ridotta(fonte, lato: lato) {
+            return UIImage(cgImage: cg)
+        }
+        var regole = UIImageReader.Configuration()
+        regole.prefersHighDynamicRange = true
+        return UIImageReader(configuration: regole).image(data: dati)?.preparingForDisplay()
+    }
+
+    nonisolated private static func ridotta(_ fonte: CGImageSource, lato: CGFloat) -> CGImage? {
+        let opzioni: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: lato,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(fonte, 0, opzioni as CFDictionary) else { return nil }
+        if conGuadagno(fonte), !alta(cg) { return nil }
+        return cg
+    }
+
+    nonisolated private static func conGuadagno(_ fonte: CGImageSource) -> Bool {
+        CGImageSourceCopyAuxiliaryDataInfoAtIndex(fonte, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
+            || CGImageSourceCopyAuxiliaryDataInfoAtIndex(fonte, 0, kCGImageAuxiliaryDataTypeHDRGainMap) != nil
+    }
+
+    nonisolated private static func alta(_ cg: CGImage) -> Bool {
+        guard let spazio = cg.colorSpace else { return false }
+        return CGColorSpaceUsesExtendedRange(spazio) || CGColorSpaceUsesITUR_2100TF(spazio)
     }
 }
 
@@ -112,6 +174,7 @@ struct FotoAperta: View {
                let immagine = (s.video ? nil : Originali.tutti.pronto(s.posto)) ?? Miniature.tutte.pronta(s.mini ?? s.posto) {
                 Image(uiImage: immagine)
                     .resizable()
+                    .allowedDynamicRange(!s.video && Originali.tutti.pronto(s.posto) != nil ? .high : .standard)
                     .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ignoresSafeArea()
@@ -201,7 +264,7 @@ struct FotoAperta: View {
                 caricate += 1
             }
             if !s.video, Originali.tutti.pronto(s.posto) == nil {
-                _ = await Originali.tutti.carica(pacchetto, s.posto)
+                _ = await Originali.tutti.carica(pacchetto, s.posto, presto: j == i)
                 caricate += 1
             }
             guard !Task.isCancelled else { return }
@@ -214,7 +277,7 @@ struct FotoAperta: View {
             let s = elenco.scatti[j]
             guard !s.video else { continue }
             let p = pacchetto
-            Task { _ = await Originali.tutti.carica(p, s.posto) }
+            Task { _ = await Originali.tutti.carica(p, s.posto, presto: false) }
         }
     }
 }
@@ -318,6 +381,8 @@ struct Pagina: View {
     @State private var tieni: Task<Void, Never>?
     @State private var piccola: UIImage?
     @State private var grande: UIImage?
+    @State private var tutta: UIImage?
+    @State private var chiestaIntera = false
     @State private var rotta = false
     @State private var spostamento: CGSize = .zero
     @State private var scala: CGFloat = 1
@@ -332,12 +397,18 @@ struct Pagina: View {
 
     var body: some View {
         ZStack {
-            let intera = grande ?? (scatto.video ? nil : Originali.tutti.pronto(scatto.posto))
-            if let immagine = intera ?? piccola ?? Miniature.tutte.pronta(scatto.mini ?? scatto.posto) {
-                Image(uiImage: immagine)
+            if let base = piccola ?? Miniature.tutte.pronta(scatto.mini ?? scatto.posto) {
+                Image(uiImage: base)
                     .resizable()
-                    .allowedDynamicRange(intera != nil ? .high : .standard)
                     .scaledToFit()
+                    .transition(.identity)
+            }
+            if let fatta = intera {
+                Image(uiImage: fatta)
+                    .resizable()
+                    .allowedDynamicRange(.high)
+                    .scaledToFit()
+                    .transition(.opacity.animation(.easeOut(duration: 0.18)))
             }
             if (scatto.live || scatto.video), movimento.inCorso {
                 StratoVideo(lettore: movimento.lettore)
@@ -367,6 +438,23 @@ struct Pagina: View {
             movimento.ferma()
             scala = 1
             pan = .zero
+        }
+    }
+
+    private var intera: UIImage? {
+        if scatto.video { return nil }
+        return tutta ?? grande ?? Originali.tutti.pronto(scatto.posto)
+    }
+
+    private func serveIntera() {
+        guard !scatto.video, tutta == nil, !chiestaIntera, scala > 1.3 else { return }
+        chiestaIntera = true
+        let p = pacchetto
+        let posto = scatto.posto
+        Task {
+            let fatta = await Originali.tutti.carica(p, posto, intera: true)
+            tutta = fatta
+            chiestaIntera = false
         }
     }
 
@@ -524,6 +612,7 @@ struct Pagina: View {
             .onChanged { v in
                 tieni?.cancel()
                 scala = min(8, max(1, scalaPrima * v.magnification))
+                serveIntera()
             }
             .onEnded { _ in
                 if scala < 1.05 {

@@ -697,6 +697,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         vista.contentInsetAdjustmentBehavior = .always
         vista.showsVerticalScrollIndicator = false
         vista.alwaysBounceVertical = true
+        vista.delaysContentTouches = false
         vista.dataSource = self
         vista.delegate = self
         vista.register(CellaFoto.self, forCellWithReuseIdentifier: "foto")
@@ -716,7 +717,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         tieni.minimumPressDuration = 0.35
         tieni.delegate = self
         vista.addGestureRecognizer(tieni)
-        vista.contentInset.bottom = dati.fondo
+        mettiFondo()
         if dati.rovescio { vista.contentInset.top = dati.sottoTesta }
         mettiCima()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
@@ -725,8 +726,19 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         }
     }
 
+    @discardableResult
+    private func mettiFondo() -> Bool {
+        let voluto = max(0, dati.fondo - view.safeAreaInsets.bottom)
+        if StatoVisore.inProva { vista.accessibilityValue = "\(Int(vista.adjustedContentInset.bottom.rounded()))" }
+        guard abs(vista.contentInset.bottom - voluto) > 0.5 else { return false }
+        vista.contentInset.bottom = voluto
+        if StatoVisore.inProva { vista.accessibilityValue = "\(Int(vista.adjustedContentInset.bottom.rounded()))" }
+        return true
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if mettiFondo(), dati.rovescio, alFondo, !pizzicando, !molla.attiva { vaiInFondo() }
         let su = vista.adjustedContentInset.top
         if su != sopra {
             if dati.rovescio {
@@ -888,10 +900,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         dati = nuovi
         mettiCima()
         if vista == nil { return }
-        if vista.contentInset.bottom != nuovi.fondo {
-            vista.contentInset.bottom = nuovi.fondo
-            if nuovi.rovescio, alFondo, !pizzicando, !molla.attiva { vaiInFondo() }
-        }
+        if mettiFondo(), nuovi.rovescio, alFondo, !pizzicando, !molla.attiva { vaiInFondo() }
         if nuovi.rovescio, vista.contentInset.top != nuovi.sottoTesta {
             vista.contentInset.top = nuovi.sottoTesta
             sopra = vista.adjustedContentInset.top
@@ -911,10 +920,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
             rivedi(animato: true)
         }
         if nuovi.scelti != vecchi.scelti || nuovi.scelti != nil { rivediTestate() }
-        if nuovi.visto != visto {
-            visto = nuovi.visto
-            if presentedViewController != nil { mostra(visto) }
-        }
+        if nuovi.visto != visto { visto = nuovi.visto }
     }
 
     private func metti() {

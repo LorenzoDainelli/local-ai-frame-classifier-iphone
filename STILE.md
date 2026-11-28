@@ -94,7 +94,7 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   «28 Ott – 3 Nov 2026», due anni «28 Dic 2025 – 3 Gen 2026»; a 15 per riga i mesi
   («Ott–Nov 2026»), a 31 gli anni («2025–2026»). Sotto la data non c'è altro: niente
   conteggio e niente fila di pillole. L'ultima riga di foto finisce appena sopra la barra in
-  basso (si usa l'altezza vera della barra), mai sotto. Si pizzica come in Foto di iPhone: 1, 3, 5 (di base),
+  basso (si usa l'altezza vera della barra, contata una volta sola: niente riga vuota sotto), mai sotto. Si pizzica come in Foto di iPhone: 1, 3, 5 (di base),
   15 o 31 foto per riga. Mentre pizzichi non si ingrandisce mai la pagina: ogni foto si sposta
   e cambia misura un poco alla volta fra il suo posto di prima e quello del livello nuovo,
   seguendo le dita. La griglia non scorre e non trema; la foto sotto le dita resta sotto le
@@ -124,7 +124,13 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     compaiono a sinistra il tempo passato «00:03,45» e a destra quello che manca «00:05»
     (arrotondato in su, senza meno). Il dito sposta in modo relativo, l'immagine segue il dito.
     Il video compare con una dissolvenza solo quando il primo fotogramma è pronto: prima si
-    vede la miniatura, mai fotogrammi a metà.
+    vede la miniatura, mai fotogrammi a metà. Il video parte solo quando ha abbastanza dati
+    per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
+    Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
+  - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla
+    foto vera con una dissolvenza breve; la foto intera, con tutti i suoi pixel, arriva
+    appena la ingrandisci con due dita. Mentre sei nella foto aperta la griglia sotto non si
+    muove: si mette sulla foto giusta solo quando chiudi.
     All'apertura si vede subito la foto toccata, ferma, finché la fila delle pagine non è
     davvero su di lei: mai un lampo di un'altra foto. Le miniature, appena cambiano scatto,
     si svuotano prima di caricare quella nuova.
@@ -147,7 +153,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   persone, raccolte) è un tondo di vetro con la freccia, fermo in alto a sinistra sopra la
   griglia, e non scorre con le foto: così si preme sempre, anche nei nodi più grandi e dopo
   aver scorso. La testa gli lascia il posto. Il cuore del nodo si preme in un'area più
-  grande del tondo.
+  grande del tondo. I tasti nella testa delle griglie (cuore, Scegli, tre puntini) rispondono
+  al primo tocco leggero, senza dover premere a lungo.
 - **Persone**: in cima «Le più presenti», quattro volti con l'anello arancio che si riempie
   secondo quante foto hanno. Poi tutte dalla A alla Z, divise per lettera, con l'indice delle
   lettere a destra da toccare o strisciare. Al tocco il volto prende l'anello arancio.
