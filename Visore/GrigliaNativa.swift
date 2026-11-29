@@ -648,12 +648,18 @@ final class Scorrevole: UICollectionView {
         return super.hitTest(punto, with: evento)
     }
 
+    private var sulTasto: Bool {
+        guard let toccato, let cima, let tasti else { return false }
+        return tasti.cornici.values.contains { cima.convert($0, to: self).insetBy(dx: -6, dy: -6).contains(toccato) }
+    }
+
     override func touchesShouldCancel(in v: UIView) -> Bool {
-        if let toccato, let cima, let tasti,
-           tasti.cornici.values.contains(where: { cima.convert($0, to: self).insetBy(dx: -6, dy: -6).contains(toccato) }) {
-            return false
-        }
-        return super.touchesShouldCancel(in: v)
+        sulTasto ? false : super.touchesShouldCancel(in: v)
+    }
+
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === panGestureRecognizer, sulTasto { return false }
+        return super.gestureRecognizerShouldBegin(g)
     }
 }
 

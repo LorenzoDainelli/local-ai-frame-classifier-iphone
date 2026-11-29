@@ -46,7 +46,12 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   - `Annunci`/`AvvisoPillola`: il messaggino a pillola che sale dal basso e sparisce da solo
     dopo circa 2 s («Nei preferiti», «Aggiunte a …»).
   - `Vuoto`: la pagina vuota gentile, con icona, titolo serif e una riga di spiegazione.
-  - `.foglioStile()`: i fogli dal basso, con angoli 26 e maniglia.
+  - `.foglioStile()`: i fogli dal basso, con angoli 26 e maniglia. Col vetro acceso sono di
+    vetro liquido come i fogli di iOS 26 (a tutta altezza diventano pieni da soli); col vetro
+    spento tornano pieni color carta.
+  - I tasti di vetro vicini stanno in un `GruppoDiVetro` (la testa delle griglie, la fila in
+    alto della foto aperta, i tondi in cima): il vetro si fonde e si trasforma tra un tasto e
+    l'altro, e quando compaiono o spariscono il vetro si forma e si scioglie come su iPhone.
   - `.senzaBarraDiSistema()`: tutte le pagine usano la nostra testa, non la barra di iOS.
     Il dito da sinistra per tornare indietro resta attivo.
 

@@ -485,17 +485,19 @@ struct GrigliaGiorni: View {
 
     @ViewBuilder
     private var azioni: some View {
-        HStack(spacing: 8) {
-            if !elenco.scatti.isEmpty {
-                Button {
-                    withAnimation(.snappy) { scelti = scelti == nil ? [] : nil }
-                } label: {
-                    Pillola(testo: scelti == nil ? "Scegli" : "Annulla", scelta: scelti != nil)
+        GruppoDiVetro {
+            HStack(spacing: 8) {
+                if !elenco.scatti.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { scelti = scelti == nil ? [] : nil }
+                    } label: {
+                        Pillola(testo: scelti == nil ? "Scegli" : "Annulla", scelta: scelti != nil)
+                    }
+                    .buttonStyle(Premuto())
                 }
-                .buttonStyle(Premuto())
+                if let menu { menu }
+                if radice { AzioniDiTesta(raccolte: true) }
             }
-            if let menu { menu }
-            if radice { AzioniDiTesta(raccolte: true) }
         }
         .tastoDiTesta()
     }

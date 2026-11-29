@@ -178,23 +178,25 @@ struct FotoAperta: View {
             }
             if controlli, giu == 0, let s = elenco.scatti.first(where: { $0.id == corrente }) {
                 VStack(spacing: 0) {
-                    HStack(alignment: .center, spacing: 10) {
-                        Vetrino(simbolo: "chevron.left", etichetta: "Indietro") { chiudi() }
-                        VStack(spacing: 1) {
-                            Text(Testi.giorno(s.giorno)).font(Carattere.piccolo).foregroundStyle(.primary)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                            if let ora = Testi.ora(s.dataLocale) {
-                                Text(ora).font(.system(size: 12)).foregroundStyle(.secondary)
-                                    .monospacedDigit()
+                    GruppoDiVetro(spazio: 12) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Vetrino(simbolo: "chevron.left", etichetta: "Indietro") { chiudi() }
+                            VStack(spacing: 1) {
+                                Text(Testi.giorno(s.giorno)).font(Carattere.piccolo).foregroundStyle(.primary)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                if let ora = Testi.ora(s.dataLocale) {
+                                    Text(ora).font(.system(size: 12)).foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                }
                             }
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
+                            .contentTransition(.opacity)
+                            .animation(Moto.passo, value: s.id)
+                            .frame(maxWidth: .infinity)
+                            Vetrino(simbolo: "info.circle", etichetta: "Informazioni") { info = s }
                         }
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .vetro(Capsule(), ripiego: .ultraThinMaterial, bordo: false)
-                        .contentTransition(.opacity)
-                        .animation(Moto.passo, value: s.id)
-                        .frame(maxWidth: .infinity)
-                        Vetrino(simbolo: "info.circle", etichetta: "Informazioni") { info = s }
                     }
                     .padding(.horizontal, 14)
                     .padding(.top, 4)

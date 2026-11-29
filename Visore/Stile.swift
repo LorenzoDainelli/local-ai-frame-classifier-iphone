@@ -184,9 +184,7 @@ extension View {
     }
 
     func foglioStile() -> some View {
-        presentationBackground(Tinta.superficie)
-            .presentationCornerRadius(26)
-            .presentationDragIndicator(.visible)
+        modifier(FoglioDiVetro())
     }
 
     func senzaBarraDiSistema() -> some View {
@@ -631,6 +629,24 @@ struct ConVetro<Forma: Shape>: ViewModifier {
                 .background(ripiego, in: forma)
                 .overlay { if bordo { forma.stroke(Tinta.lineaForte, lineWidth: 0.5) } }
                 .shadow(color: ombra ? Tinta.ombra : .clear, radius: ombra ? 16 : 0, y: ombra ? 7 : 0)
+        }
+    }
+}
+
+struct FoglioDiVetro: ViewModifier {
+    @AppStorage(Vetro.chiave) private var scelto = true
+    @Environment(\.accessibilityReduceTransparency) private var poca
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), scelto, !poca {
+            content
+                .presentationCornerRadius(26)
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+                .presentationBackground(Tinta.superficie)
+                .presentationCornerRadius(26)
+                .presentationDragIndicator(.visible)
         }
     }
 }
