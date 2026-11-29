@@ -157,15 +157,4 @@ final class VideoCifratoTests: XCTestCase {
         XCTAssertEqual(secondo.fermate, 0)
         XCTAssertNotNil(secondo.fine)
     }
-
-    func testIlPrimoFotogrammaEsceSubitoDalVideoCifrato() async throws {
-        let (fonte, _) = try await fonte()
-        let partenza = Date()
-        let quadro = try await fonte.primoQuadro(lato: 1200)
-        let tempo = Date().timeIntervalSince(partenza)
-        print("PRIMO tempo \(tempo) lato \(quadro.width)x\(quadro.height)")
-        XCTAssertLessThan(tempo, 1.0)
-        XCTAssertLessThanOrEqual(max(quadro.width, quadro.height), 1200)
-        XCTAssertGreaterThan(max(quadro.width, quadro.height), 600)
-    }
 }

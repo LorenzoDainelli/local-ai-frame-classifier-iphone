@@ -116,8 +116,9 @@ struct FotoAperta: View {
     @State private var info: Scatto?
     @State private var ingrandita = false
     @State private var giu: CGFloat = 0
+    @State private var caricate = 0
     @State private var posata = false
-    @State private var fermo = true
+    @State private var uscita = false
 
     init(pacchetto: Pacchetto, elenco: Elenco, inizio: Int, visto: Binding<Int64>,
          raccolta: Int64? = nil, rovescio: Bool = false, tutte: Bool = false) {
@@ -140,9 +141,9 @@ struct FotoAperta: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(elenco.scatti) { s in
-                        Pagina(pacchetto: pacchetto, scatto: s, attiva: posata && apertaDelTutto && corrente == s.id,
+                        Pagina(pacchetto: pacchetto, scatto: s, attiva: posata && apertaDelTutto && !uscita && corrente == s.id, caricate: caricate,
                                controlli: $controlli, ingrandita: $ingrandita, giu: $giu,
-                               chiudi: { chiudi() }, mostraInfo: { info = s },
+                               chiudi: { esci() }, mostraInfo: { info = s },
                                doppio: { doppioTocco(s) })
                             .scaleEffect(x: rovescio ? -1 : 1, y: 1)
                             .containerRelativeFrame(.horizontal)
@@ -156,8 +157,7 @@ struct FotoAperta: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $corrente)
             .onScrollPhaseChange { _, fase in
-                fermo = fase == .idle
-                if fermo { posato(corrente) }
+                if fase == .idle { prepara(intorno: corrente) }
             }
             .scrollIndicators(.hidden)
             .scrollDisabled(ingrandita)
@@ -183,7 +183,7 @@ struct FotoAperta: View {
                 VStack(spacing: 0) {
                     GruppoDiVetro(spazio: 12) {
                         HStack(alignment: .center, spacing: 10) {
-                            Vetrino(simbolo: "chevron.left", etichetta: "Indietro") { chiudi() }
+                            Vetrino(simbolo: "chevron.left", etichetta: "Indietro") { esci() }
                             VStack(spacing: 1) {
                                 Text(Testi.giorno(s.giorno)).font(Carattere.piccolo).foregroundStyle(.primary)
                                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -210,7 +210,7 @@ struct FotoAperta: View {
                     BarraFoto(scatto: s, raccolta: raccolta, mostra: tutte ? nil : {
                         visto = s.id
                         interfaccia.inGalleria = s
-                        chiudi()
+                        esci()
                     })
                         .padding(.horizontal, 14)
                         .padding(.bottom, 4)
@@ -235,9 +235,14 @@ struct FotoAperta: View {
             try? await Task.sleep(for: .milliseconds(400))
             posata = true
         }
-        .onChange(of: posata) { _, si in if si { posato(corrente) } }
-        .onChange(of: corrente) { _, nuovo in if fermo { posato(nuovo) } }
-        .onDisappear { if let corrente { visto = corrente } }
+        .onChange(of: posata) { _, si in if si { prepara(intorno: corrente) } }
+        .task(id: corrente) { await caricaIntorno(corrente) }
+        .onChange(of: corrente) { _, nuovo in
+            if let nuovo {
+                visto = nuovo
+                cassetto.vista(nuovo)
+            }
+        }
         .sheet(item: $info) { s in
             Informazioni(pacchetto: pacchetto, scatto: s)
                 .environmentObject(cassetto)
@@ -254,19 +259,35 @@ struct FotoAperta: View {
         colpi += 1
     }
 
-    private func posato(_ id: Int64?) {
+    private func esci() {
+        uscita = true
+        chiudi()
+    }
+
+    private func caricaIntorno(_ id: Int64?) async {
         guard let id, let i = elenco.scatti.firstIndex(where: { $0.id == id }) else { return }
-        if visto != id { visto = id }
-        cassetto.vista(id)
-        guard posata else { return }
-        let p = pacchetto
-        for j in [i + 1, i - 1] where elenco.scatti.indices.contains(j) {
+        for j in [i, i + 1, i - 1] where elenco.scatti.indices.contains(j) {
             let s = elenco.scatti[j]
             let mini = s.mini ?? s.posto
-            Task {
-                if Miniature.tutte.pronta(mini) == nil { _ = await Miniature.tutte.carica(p, mini, lato: 600) }
-                if !s.video { _ = await Originali.tutti.carica(p, s.posto, presto: false) }
+            if Miniature.tutte.pronta(mini) == nil {
+                _ = await Miniature.tutte.carica(pacchetto, mini, lato: 600)
+                caricate += 1
             }
+            if j == i, !s.video, Originali.tutti.pronto(s.posto) == nil {
+                _ = await Originali.tutti.carica(pacchetto, s.posto)
+                caricate += 1
+            }
+            guard !Task.isCancelled else { return }
+        }
+    }
+
+    private func prepara(intorno id: Int64?) {
+        guard let id, let i = elenco.scatti.firstIndex(where: { $0.id == id }) else { return }
+        for j in [i + 1, i - 1] where elenco.scatti.indices.contains(j) {
+            let s = elenco.scatti[j]
+            guard !s.video else { continue }
+            let p = pacchetto
+            Task { _ = await Originali.tutti.carica(p, s.posto, presto: false) }
         }
     }
 }
@@ -355,6 +376,7 @@ struct Pagina: View {
     let pacchetto: Pacchetto
     let scatto: Scatto
     let attiva: Bool
+    var caricate = 0
     @Binding var controlli: Bool
     @Binding var ingrandita: Bool
     @Binding var giu: CGFloat
@@ -368,8 +390,6 @@ struct Pagina: View {
     @State private var attesa: Task<Void, Never>?
     @State private var tieni: Task<Void, Never>?
     @State private var piccola: UIImage?
-    @State private var primo: UIImage?
-    @State private var primoCercato = false
     @State private var grande: UIImage?
     @State private var tutta: UIImage?
     @State private var chiestaIntera = false
@@ -393,13 +413,6 @@ struct Pagina: View {
                     .scaledToFit()
                     .transition(.identity)
             }
-            if let primo {
-                Image(uiImage: primo)
-                    .resizable()
-                    .allowedDynamicRange(.high)
-                    .scaledToFit()
-                    .transition(.opacity.animation(.easeOut(duration: 0.18)))
-            }
             if let fatta = intera {
                 Image(uiImage: fatta)
                     .resizable()
@@ -408,7 +421,7 @@ struct Pagina: View {
                     .transition(.opacity.animation(.easeOut(duration: 0.18)))
             }
             if (scatto.live || scatto.video), movimento.inCorso {
-                StratoVideo(lettore: movimento.lettore) { movimento.siVede() }
+                StratoVideo(lettore: movimento.lettore)
                     .allowedDynamicRange(.high)
                     .allowsHitTesting(false)
             }
@@ -643,12 +656,6 @@ struct Pagina: View {
         }
         if scatto.video {
             await movimento.prepara(pacchetto: pacchetto, posto: scatto.posto)
-            if primo == nil, movimento.pronto {
-                let lato = max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height)
-                let fatto = await movimento.primoQuadro(lato: lato)
-                withAnimation(.easeOut(duration: 0.18)) { primo = fatto }
-            }
-            primoCercato = true
         } else {
             grande = Originali.tutti.pronto(scatto.posto)
             if grande == nil { grande = await Originali.tutti.carica(pacchetto, scatto.posto) }
@@ -666,7 +673,7 @@ struct Pagina: View {
             movimento.ferma()
             return
         }
-        if scatto.video, primoCercato, !movimento.inLoop {
+        if scatto.video, !movimento.inLoop {
             movimento.muto = Suono.scelta == false
             movimento.inAnello()
         }

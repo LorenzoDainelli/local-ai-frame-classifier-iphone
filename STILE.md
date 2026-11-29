@@ -134,20 +134,19 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     compaiono a sinistra il tempo passato «00:03,45» e a destra quello che manca «00:05»
     (arrotondato in su, senza meno). Il dito sposta in modo relativo, l'immagine segue il dito.
     Il video compare con una dissolvenza solo quando il primo fotogramma è pronto: prima si
-    vede la miniatura, poi il primo fotogramma vero preso dal video stesso, con l'HDR, e il
-    video parte solo quando si vede davvero, sopra quel fotogramma identico: nessuno scatto. Il video parte solo quando ha abbastanza dati
+    vede la miniatura, mai fotogrammi a metà. Il video parte solo quando ha abbastanza dati
     per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
   - **suono, come l'app Foto**: i video aperti e le live tenute premute suonano se l'iPhone
     non è in silenzioso; in silenzioso restano muti, ma se tocchi l'altoparlante suonano lo
     stesso. Se lo togli, restano muti anche i video dopo, finché non esci dal Visore. Quello
-    che parte muto da solo non ferma la musica che stai ascoltando.
+    che parte muto da solo non ferma la musica che stai ascoltando. Togliere o mettere il
+    suono non ferma mai il video. Quando chiudi la foto il suono smette subito.
     Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
     mai una partenza che poi ricomincia da capo.
   - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla
     foto vera con una dissolvenza breve, già pronta per lo schermo; le foto vicine si
-    preparano solo quando la fila si è fermata, mai mentre scorre, e mentre il dito scorre
-    non si lavora a nient'altro (niente conti, niente caricamenti, la griglia sotto non si tocca); la foto intera, con tutti i suoi pixel, arriva
+    preparano solo quando la fila si è fermata, mai mentre scorre; la foto intera, con tutti i suoi pixel, arriva
     appena la ingrandisci con due dita. Mentre sei nella foto aperta la griglia sotto non si
     muove: si mette sulla foto giusta solo quando chiudi.
     All'apertura si vede subito la foto toccata, ferma, finché la fila delle pagine non è
