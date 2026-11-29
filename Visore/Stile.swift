@@ -130,7 +130,9 @@ struct Pillola: View {
         .frame(height: 32)
         .vetro(Capsule(), tinta: scelta ? Tinta.accento : nil, interattivo: true,
                ripiego: scelta ? Tinta.accento : Tinta.superficie, bordo: !scelta)
-        .contentShape(Capsule())
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .padding(.vertical, -6)
         .fixedSize()
         .animation(Moto.gesto, value: scelta)
     }
@@ -144,6 +146,9 @@ struct Tondo: View {
     var body: some View {
         Button(action: azione) {
             FacciaTondo(simbolo: simbolo)
+                .padding(3)
+                .contentShape(Rectangle())
+                .padding(-3)
         }
         .buttonStyle(Premuto(quanto: 0.9))
         .accessibilityLabel(etichetta)

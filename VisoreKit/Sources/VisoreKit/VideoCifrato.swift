@@ -33,6 +33,16 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
 
     func consegnati() -> Int { coda.sync { consegnato } }
 
+    public func primoQuadro(lato: CGFloat) async throws -> CGImage {
+        let generatore = AVAssetImageGenerator(asset: asset)
+        generatore.appliesPreferredTrackTransform = true
+        generatore.requestedTimeToleranceBefore = .zero
+        generatore.requestedTimeToleranceAfter = .zero
+        generatore.maximumSize = CGSize(width: lato, height: lato)
+        if #available(iOS 18.0, macOS 15.0, *) { generatore.dynamicRangePolicy = .matchSource }
+        return try await generatore.image(at: .zero).image
+    }
+
     public func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         shouldWaitForLoadingOfRequestedResource richiesta: AVAssetResourceLoadingRequest) -> Bool {
         if let info = richiesta.contentInformationRequest {

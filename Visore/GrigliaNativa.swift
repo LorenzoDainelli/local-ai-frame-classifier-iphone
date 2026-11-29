@@ -644,13 +644,19 @@ final class Scorrevole: UICollectionView {
     private var toccato: CGPoint?
 
     override func hitTest(_ punto: CGPoint, with evento: UIEvent?) -> UIView? {
-        if evento?.type == .touches { toccato = punto }
+        if evento?.type == .touches {
+            toccato = punto
+            delaysContentTouches = !sulTasto
+        }
         return super.hitTest(punto, with: evento)
     }
 
     private var sulTasto: Bool {
         guard let toccato, let cima, let tasti else { return false }
-        return tasti.cornici.values.contains { cima.convert($0, to: self).insetBy(dx: -6, dy: -6).contains(toccato) }
+        return tasti.cornici.values.contains {
+            let c = cima.convert($0, to: self)
+            return c.insetBy(dx: -8, dy: -max(8, (48 - c.height) / 2)).contains(toccato)
+        }
     }
 
     override func touchesShouldCancel(in v: UIView) -> Bool {

@@ -129,14 +129,16 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     compaiono a sinistra il tempo passato «00:03,45» e a destra quello che manca «00:05»
     (arrotondato in su, senza meno). Il dito sposta in modo relativo, l'immagine segue il dito.
     Il video compare con una dissolvenza solo quando il primo fotogramma è pronto: prima si
-    vede la miniatura, mai fotogrammi a metà. Il video parte solo quando ha abbastanza dati
+    vede la miniatura, poi il primo fotogramma vero preso dal video stesso, con l'HDR, e il
+    video parte solo quando si vede davvero, sopra quel fotogramma identico: nessuno scatto. Il video parte solo quando ha abbastanza dati
     per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
     Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
     mai una partenza che poi ricomincia da capo.
   - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla
     foto vera con una dissolvenza breve, già pronta per lo schermo; le foto vicine si
-    preparano solo quando la fila si è fermata, mai mentre scorre; la foto intera, con tutti i suoi pixel, arriva
+    preparano solo quando la fila si è fermata, mai mentre scorre, e mentre il dito scorre
+    non si lavora a nient'altro (niente conti, niente caricamenti, la griglia sotto non si tocca); la foto intera, con tutti i suoi pixel, arriva
     appena la ingrandisci con due dita. Mentre sei nella foto aperta la griglia sotto non si
     muove: si mette sulla foto giusta solo quando chiudi.
     All'apertura si vede subito la foto toccata, ferma, finché la fila delle pagine non è
@@ -163,8 +165,9 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   griglia, e non scorre con le foto: così si preme sempre, anche nei nodi più grandi e dopo
   aver scorso. La testa gli lascia il posto. Il cuore del nodo si preme in un'area più
   grande del tondo. I tasti nella testa delle griglie (cuore, Scegli, tre puntini) rispondono
-  al primo tocco leggero, senza dover premere a lungo, e come i tasti di iPhone valgono anche
-  se il dito scivola un poco: partito da un tasto, il dito non fa scorrere la pagina.
+  al primo tocco leggero, subito, senza il piccolo ritardo dello scorrere, e come i tasti di
+  iPhone valgono anche se il dito scivola un poco: partito da un tasto, il dito non fa
+  scorrere la pagina. Ogni tasto si prende in almeno 44 punti, anche se disegnato più piccolo.
 - **Persone**: in cima «Le più presenti», quattro volti con l'anello arancio che si riempie
   secondo quante foto hanno. Poi tutte dalla A alla Z, divise per lettera, con l'indice delle
   lettere a destra da toccare o strisciare. Al tocco il volto prende l'anello arancio.

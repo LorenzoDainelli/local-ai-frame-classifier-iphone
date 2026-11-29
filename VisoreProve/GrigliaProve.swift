@@ -218,6 +218,16 @@ final class GrigliaProve: XCTestCase {
         XCTAssertEqual(cuore.label, prima)
     }
 
+    func testScegliSiPrendeAncheAppenaFuori() {
+        _ = apri()
+        let scegli = app.buttons["Scegli"].firstMatch
+        XCTAssertTrue(scegli.waitForExistence(timeout: 10))
+        scegli.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -4)).tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Annulla"].firstMatch.waitForExistence(timeout: 3), "appena sopra Scegli il tocco non vale")
+        app.buttons["Annulla"].firstMatch.tap()
+    }
+
     func testUltimaRigaSopraLaBarra() {
         let griglia = apri()
         let barra = app.tabBars.firstMatch

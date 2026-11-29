@@ -75,6 +75,11 @@ final class Movimento: ObservableObject {
         pronto = true
     }
 
+    func primoQuadro(lato: CGFloat) async -> UIImage? {
+        guard let fonte, let quadro = try? await fonte.primoQuadro(lato: lato) else { return nil }
+        return UIImage(cgImage: quadro)
+    }
+
     func unGiro() {
         parti(inAnello: false)
     }
@@ -119,6 +124,7 @@ final class Movimento: ObservableObject {
                     switch stato {
                     case .readyToPlay:
                         self.attesa = nil
+                        self.elementoPronto = true
                         self.avvia()
                     case .failed:
                         self.attesa = nil
@@ -135,13 +141,39 @@ final class Movimento: ObservableObject {
         inCorso && lettore.currentItem.map(ObjectIdentifier.init) == quale
     }
 
+    private var elementoPronto = false
+    private var visibile = false
+    private var riserva: Task<Void, Never>?
+
+    func siVede() {
+        visibile = true
+        avvia()
+    }
+
     private func avvia() {
-        guard lettore.rate == 0 else { return }
+        guard elementoPronto, inCorso, lettore.rate == 0 else { return }
+        guard visibile else {
+            if riserva == nil {
+                riserva = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    guard !Task.isCancelled, let self else { return }
+                    self.visibile = true
+                    self.avvia()
+                }
+            }
+            return
+        }
+        riserva?.cancel()
+        riserva = nil
         lettore.play()
     }
 
     func ferma() {
         attesa = nil
+        elementoPronto = false
+        visibile = false
+        riserva?.cancel()
+        riserva = nil
         lettore.pause()
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
         fineGiro = nil
@@ -239,9 +271,11 @@ final class Movimento: ObservableObject {
 
 struct StratoVideo: UIViewRepresentable {
     let lettore: AVPlayer
+    var siVede: () -> Void = {}
 
     func makeUIView(context: Context) -> Vista {
         let v = Vista()
+        v.siVede = siVede
         v.strato.player = lettore
         v.strato.videoGravity = .resizeAspect
         v.backgroundColor = .clear
@@ -249,6 +283,7 @@ struct StratoVideo: UIViewRepresentable {
     }
 
     func updateUIView(_ v: Vista, context: Context) {
+        v.siVede = siVede
         if v.strato.player !== lettore { v.strato.player = lettore }
     }
 
@@ -256,6 +291,7 @@ struct StratoVideo: UIViewRepresentable {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var strato: AVPlayerLayer { layer as! AVPlayerLayer }
         private var pronto: NSKeyValueObservation?
+        var siVede: () -> Void = {}
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -267,6 +303,8 @@ struct StratoVideo: UIViewRepresentable {
                     guard let self else { return }
                     UIView.animate(withDuration: si ? 0.22 : 0, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
                         self.alpha = si ? 1 : 0
+                    } completion: { _ in
+                        if si, self.strato.isReadyForDisplay { self.siVede() }
                     }
                 }
             }
