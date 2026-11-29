@@ -108,6 +108,7 @@ struct Pillola: View {
     var simbolo: String? = nil
     var scelta = false
     var togli: (() -> Void)? = nil
+    var presa = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -130,9 +131,8 @@ struct Pillola: View {
         .frame(height: 32)
         .vetro(Capsule(), tinta: scelta ? Tinta.accento : nil, interattivo: true,
                ripiego: scelta ? Tinta.accento : Tinta.superficie, bordo: !scelta)
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .padding(.vertical, -6)
+        .padding(.vertical, presa ? 6 : 0)
+        .contentShape(presa ? AnyShape(Rectangle()) : AnyShape(Capsule()))
         .fixedSize()
         .animation(Moto.gesto, value: scelta)
     }
@@ -141,14 +141,14 @@ struct Pillola: View {
 struct Tondo: View {
     let simbolo: String
     let etichetta: String
+    var presa = false
     let azione: () -> Void
 
     var body: some View {
         Button(action: azione) {
             FacciaTondo(simbolo: simbolo)
-                .padding(3)
-                .contentShape(Rectangle())
-                .padding(-3)
+                .padding(presa ? 3 : 0)
+                .contentShape(presa ? AnyShape(Rectangle()) : AnyShape(Circle()))
         }
         .buttonStyle(Premuto(quanto: 0.9))
         .accessibilityLabel(etichetta)

@@ -222,7 +222,8 @@ final class GrigliaProve: XCTestCase {
         _ = apri()
         let scegli = app.buttons["Scegli"].firstMatch
         XCTAssertTrue(scegli.waitForExistence(timeout: 10))
-        scegli.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -4)).tap()
+        XCTAssertGreaterThanOrEqual(scegli.frame.height, 44, "Scegli si prende in meno di 44 punti")
+        scegli.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 3)).tap()
         sleep(1)
         XCTAssertTrue(app.buttons["Annulla"].firstMatch.waitForExistence(timeout: 3), "appena sopra Scegli il tocco non vale")
         app.buttons["Annulla"].firstMatch.tap()

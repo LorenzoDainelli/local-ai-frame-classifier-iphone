@@ -491,7 +491,7 @@ struct GrigliaGiorni: View {
                     Button {
                         withAnimation(.snappy) { scelti = scelti == nil ? [] : nil }
                     } label: {
-                        Pillola(testo: scelti == nil ? "Scegli" : "Annulla", scelta: scelti != nil)
+                        Pillola(testo: scelti == nil ? "Scegli" : "Annulla", scelta: scelti != nil, presa: true)
                     }
                     .buttonStyle(Premuto())
                 }

@@ -688,15 +688,15 @@ struct AzioniDiTesta: View {
 
     var body: some View {
         GruppoDiVetro {
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 if raccolte {
-                    Tondo(simbolo: "heart", etichetta: "Raccolte") { vai?(TutteLeRaccolte()) }
+                    Tondo(simbolo: "heart", etichetta: "Raccolte", presa: true) { vai?(TutteLeRaccolte()) }
                         .accessibilityIdentifier("raccolte")
                 }
-                Tondo(simbolo: "magnifyingglass", etichetta: "Cerca") { interfaccia.cerca = true }
-                Tondo(simbolo: "gearshape", etichetta: "Impostazioni") { interfaccia.impostazioni = true }
+                Tondo(simbolo: "magnifyingglass", etichetta: "Cerca", presa: true) { interfaccia.cerca = true }
+                Tondo(simbolo: "gearshape", etichetta: "Impostazioni", presa: true) { interfaccia.impostazioni = true }
                 TastoCasuale { interfaccia.casuale = true }
-                    .padding(.leading, 2)
+                    .padding(.leading, 5)
             }
         }
     }
