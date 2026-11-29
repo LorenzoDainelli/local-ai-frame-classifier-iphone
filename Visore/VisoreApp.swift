@@ -11,7 +11,10 @@ struct VisoreApp: App {
     @StateObject private var diario = Diario()
     @Environment(\.scenePhase) private var fase
 
-    init() { StatoVisore.pulisciGliAvanzi() }
+    init() {
+        StatoVisore.pulisciGliAvanzi()
+        Suono.avvio()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -38,6 +41,7 @@ struct VisoreApp: App {
             }
             .onChange(of: fase) { _, nuova in
                 if nuova == .background {
+                    Suono.scelta = nil
                     diario.finisci(in: stato.cassetto)
                     stato.chiudi()
                 }
@@ -562,6 +566,8 @@ final class Interfaccia: ObservableObject {
     @Published var cerca = false
     @Published var casuale = false
     @Published var giroCasuale: GiroCasuale?
+    @Published var inGalleria: Scatto?
+    @Published var daCentrare: Scatto?
     var ricetta = Ricetta()
     var inAttesa: GiroCasuale?
 }
@@ -651,6 +657,20 @@ struct Galleria: View {
             Button("OK") { cassetto.guaio = nil }
         } message: {
             Text(cassetto.guaio ?? "")
+        }
+        .onChange(of: interfaccia.inGalleria) { _, s in
+            guard let s else { return }
+            interfaccia.inGalleria = nil
+            interfaccia.giroCasuale = nil
+            interfaccia.cerca = false
+            Task { @MainActor in
+                for _ in 0..<20 where cassetto.aperta {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                strade[.foto] = NavigationPath()
+                qui = .foto
+                interfaccia.daCentrare = s
+            }
         }
     }
 

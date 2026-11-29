@@ -83,6 +83,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   comandi, tenere premuto ferma, due tocchi mettono il cuore, giù chiude. Le foto si muovono
   piano, i video e le Live partono da soli, l'audio sale piano. Un video parte solo quando
   è pronto e caricato (niente scatti all'inizio), anche l'ultimo della fila.
+  Accanto a Chiudi c'è «Mostra nella galleria»: chiude la mostra e porta in Scatti con
+  quella foto o quel video al centro.
 - **Scatti**, come l'app Foto di iPhone: lo scatto più nuovo è in basso a destra, quello prima
   alla sua sinistra, e così via; i più vecchi stanno sopra. La griglia si apre dal fondo, con
   gli ultimi scatti in vista, e salendo si torna indietro nel tempo. Non ci sono più
@@ -115,7 +117,10 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   - in alto: il vetrino Indietro, la data e l'ora in serif, il vetrino Informazioni;
   - in basso: la **striscia delle miniature** di prima e dopo, con quella attuale più larga,
     al centro. Toccarne una porta lì;
-  - sotto la striscia: il cuore, togli dalla raccolta, aggiungi a una raccolta;
+  - sotto la striscia: il cuore, «Mostra nella galleria», togli dalla raccolta, aggiungi a
+    una raccolta. «Mostra nella galleria» (come «Mostra in Tutte le foto» dell'iPhone) c'è
+    ovunque tranne quando la foto è aperta da Scatti: chiude tutto, va in Scatti e mette
+    quella foto al centro della griglia;
   - **un tocco** nasconde o rimostra tutto. Da nascosto lo sfondo diventa nero;
   - **tenendo premuto** la live photo si muove finché tieni. Compare la scritta LIVE, che
     diventa arancio mentre si muove;
@@ -133,6 +138,10 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     video parte solo quando si vede davvero, sopra quel fotogramma identico: nessuno scatto. Il video parte solo quando ha abbastanza dati
     per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
+  - **suono, come l'app Foto**: i video aperti e le live tenute premute suonano se l'iPhone
+    non è in silenzioso; in silenzioso restano muti, ma se tocchi l'altoparlante suonano lo
+    stesso. Se lo togli, restano muti anche i video dopo, finché non esci dal Visore. Quello
+    che parte muto da solo non ferma la musica che stai ascoltando.
     Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
     mai una partenza che poi ricomincia da capo.
   - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla

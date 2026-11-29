@@ -814,6 +814,7 @@ struct MostraCasuale: View {
     let pacchetto: Pacchetto
     @State private var ricetta: Ricetta
     @EnvironmentObject var cassetto: Cassetto
+    @EnvironmentObject var interfaccia: Interfaccia
     @Environment(\.dismiss) private var chiudi
     @Environment(\.accessibilityReduceMotion) private var piano
     @StateObject private var avvisi = Annunci()
@@ -933,6 +934,12 @@ struct MostraCasuale: View {
             barre
             HStack(spacing: 8) {
                 Vetrino(simbolo: "xmark", etichetta: "Chiudi") { chiudi() }
+                if coda.indices.contains(qui), let s = scatti[coda[qui]] {
+                    Vetrino(simbolo: "photo.on.rectangle", etichetta: "Mostra nella galleria") {
+                        interfaccia.inGalleria = s
+                    }
+                    .accessibilityIdentifier("mostra-nella-galleria")
+                }
                 Spacer(minLength: 4)
                 if !coda.isEmpty {
                     Text("\(Testi.numero(qui + 1)) di \(Testi.numero(coda.count))")
@@ -946,6 +953,7 @@ struct MostraCasuale: View {
                 Vetrino(simbolo: audio ? "speaker.wave.2.fill" : "speaker.slash.fill",
                         etichetta: audio ? "Togli l'audio" : "Accendi l'audio", acceso: audio) {
                     audio.toggle()
+                    Suono.scelta = audio
                     avvisi.di(audio ? "Audio dei video acceso" : "Audio spento",
                               simbolo: audio ? "speaker.wave.2.fill" : "speaker.slash.fill")
                 }

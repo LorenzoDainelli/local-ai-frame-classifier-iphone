@@ -104,6 +104,7 @@ struct FotoAperta: View {
     @Binding var visto: Int64
     var raccolta: Int64? = nil
     var rovescio = false
+    var tutte = false
     @EnvironmentObject var cassetto: Cassetto
     @EnvironmentObject var annunci: Annunci
     @EnvironmentObject var interfaccia: Interfaccia
@@ -119,13 +120,14 @@ struct FotoAperta: View {
     @State private var fermo = true
 
     init(pacchetto: Pacchetto, elenco: Elenco, inizio: Int, visto: Binding<Int64>,
-         raccolta: Int64? = nil, rovescio: Bool = false) {
+         raccolta: Int64? = nil, rovescio: Bool = false, tutte: Bool = false) {
         self.pacchetto = pacchetto
         self.elenco = elenco
         self.inizio = inizio
         self._visto = visto
         self.raccolta = raccolta
         self.rovescio = rovescio
+        self.tutte = tutte
         let primo = elenco.scatti.indices.contains(inizio) ? elenco.scatti[inizio].id : nil
         self._corrente = State(initialValue: primo)
     }
@@ -205,7 +207,11 @@ struct FotoAperta: View {
                     Striscia(pacchetto: pacchetto, elenco: elenco, corrente: $corrente, rovescio: rovescio)
                         .frame(height: 46)
                         .padding(.bottom, 12)
-                    BarraFoto(scatto: s, raccolta: raccolta)
+                    BarraFoto(scatto: s, raccolta: raccolta, mostra: tutte ? nil : {
+                        visto = s.id
+                        interfaccia.inGalleria = s
+                        chiudi()
+                    })
                         .padding(.horizontal, 14)
                         .padding(.bottom, 4)
                 }
@@ -597,6 +603,7 @@ struct Pagina: View {
             guard !Task.isCancelled, modo == nil, movimento.pronto else { return }
             modo = .live
             tenute += 1
+            movimento.muto = Suono.scelta == false
             movimento.unGiro()
         }
     }
@@ -659,7 +666,10 @@ struct Pagina: View {
             movimento.ferma()
             return
         }
-        if scatto.video, primoCercato, !movimento.inLoop { movimento.inAnello() }
+        if scatto.video, primoCercato, !movimento.inLoop {
+            movimento.muto = Suono.scelta == false
+            movimento.inAnello()
+        }
     }
 }
 
@@ -694,7 +704,10 @@ struct ComandiVideo: View {
                 }
                 BarraVideo(movimento: movimento, trascino: $trascino)
                 if !tocco {
-                    Button { movimento.muto.toggle() } label: {
+                    Button {
+                        movimento.muto.toggle()
+                        Suono.scelta = !movimento.muto
+                    } label: {
                         Image(systemName: movimento.muto ? "speaker.slash.fill" : "speaker.wave.2.fill")
                             .font(.system(size: 15))
                             .contentTransition(.symbolEffect(.replace))
@@ -863,6 +876,7 @@ struct Informazioni: View {
 struct BarraFoto: View {
     let scatto: Scatto
     let raccolta: Int64?
+    var mostra: (() -> Void)? = nil
     @EnvironmentObject var cassetto: Cassetto
     @EnvironmentObject var annunci: Annunci
     @State private var chiedeTogli = false
@@ -878,6 +892,10 @@ struct BarraFoto: View {
             }
             .sensoryFeedback(.selection, trigger: acceso)
             Spacer()
+            if let mostra {
+                Vetrino(simbolo: "photo.on.rectangle", etichetta: "Mostra nella galleria") { mostra() }
+                    .accessibilityIdentifier("mostra-nella-galleria")
+            }
             if let raccolta {
                 Vetrino(simbolo: "rectangle.stack.badge.minus", etichetta: "Togli da questa raccolta") {
                     chiedeTogli = true

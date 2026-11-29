@@ -3,6 +3,45 @@ import SwiftUI
 import UIKit
 import VisoreKit
 
+@MainActor
+enum Suono {
+    enum Modo: Int { case muto, comeIlTelefono, sempre }
+
+    static var scelta: Bool? {
+        didSet { decidi() }
+    }
+    private static var chi: Set<ObjectIdentifier> = []
+    private static var attuale: Modo?
+
+    static func avvio() { decidi() }
+
+    static func metti(_ quale: AnyObject, suona: Bool) {
+        let id = ObjectIdentifier(quale)
+        if suona { chi.insert(id) } else { chi.remove(id) }
+        decidi()
+    }
+
+    private static func decidi() {
+        let voluto: Modo = chi.isEmpty ? .muto : scelta == true ? .sempre : .comeIlTelefono
+        guard voluto != attuale else { return }
+        let prima = attuale
+        attuale = voluto
+        let sessione = AVAudioSession.sharedInstance()
+        if voluto == .muto, let prima, prima != .muto {
+            try? sessione.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        switch voluto {
+        case .muto:
+            try? sessione.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        case .comeIlTelefono:
+            try? sessione.setCategory(.soloAmbient, mode: .moviePlayback)
+        case .sempre:
+            try? sessione.setCategory(.playback, mode: .moviePlayback)
+        }
+        try? sessione.setActive(true)
+    }
+}
+
 final class Orologio: ObservableObject {
     @Published var secondi: Double = 0
 }
@@ -11,7 +50,10 @@ final class Orologio: ObservableObject {
 final class Movimento: ObservableObject {
 
     @Published var muto = true {
-        didSet { lettore.isMuted = muto }
+        didSet {
+            lettore.isMuted = muto
+            senti()
+        }
     }
     @Published private(set) var inCorso = false
     @Published private(set) var inLoop = false
@@ -46,6 +88,10 @@ final class Movimento: ObservableObject {
             guard t.isNumeric else { return }
             MainActor.assumeIsolated { self?.tempo.secondi = t.seconds }
         }
+    }
+
+    private func senti() {
+        Suono.metti(self, suona: !muto && inCorso)
     }
 
     func chiudi() {
@@ -109,6 +155,7 @@ final class Movimento: ObservableObject {
                     }
                 } else {
                     self.inCorso = false
+                    self.senti()
                 }
             }
         }
@@ -165,6 +212,7 @@ final class Movimento: ObservableObject {
         }
         riserva?.cancel()
         riserva = nil
+        senti()
         lettore.play()
     }
 
@@ -182,6 +230,7 @@ final class Movimento: ObservableObject {
         ripartire = false
         inLoop = false
         inCorso = false
+        senti()
     }
 
     private var meta: CMTime?

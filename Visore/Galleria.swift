@@ -328,6 +328,8 @@ struct GrigliaGiorni: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { nuovo in
             if abs(nuovo - sottoBarra) > 0.5 { sottoBarra = nuovo }
         }
+        .onChange(of: interfaccia.daCentrare?.id) { _, _ in centra() }
+        .onAppear { centra() }
         .overlay(alignment: .top) {
             if comeIPhone { testaIPhone(linea, per) }
         }
@@ -449,7 +451,7 @@ struct GrigliaGiorni: View {
                 guard elenco.scatti.indices.contains(i) else { return nil }
                 visto = elenco.scatti[i].id
                 return AnyView(FotoAperta(pacchetto: pacchetto, elenco: elenco, inizio: i, visto: $visto,
-                                          raccolta: raccolta, rovescio: comeIPhone)
+                                          raccolta: raccolta, rovescio: comeIPhone, tutte: radice)
                     .environmentObject(cassetto)
                     .environmentObject(annunci)
                     .environmentObject(interfaccia)
@@ -542,6 +544,18 @@ struct GrigliaGiorni: View {
             }
             scelti = s
         })
+    }
+
+    private func centra() {
+        guard radice, let s = interfaccia.daCentrare else { return }
+        interfaccia.daCentrare = nil
+        let linea = elenco.linea
+        if let g = s.giorno, let i = linea.giorni.firstIndex(of: g) {
+            elenco.almeno(linea.prima[i] + (elenco.perGiorno[g]?.quanti ?? 1))
+        } else {
+            elenco.almeno(elenco.totale)
+        }
+        timone.centra(s.id)
     }
 
     private func vai(_ i: Int, _ linea: Linea) {

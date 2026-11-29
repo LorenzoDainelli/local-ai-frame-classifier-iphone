@@ -134,6 +134,34 @@ final class GrigliaProve: XCTestCase {
         XCTAssertTrue(griglia.exists)
     }
 
+    func testMostraNellaGalleriaPortaInScatti() {
+        let radice = apri()
+        fotoAlCentro(radice).tap()
+        sleep(2)
+        XCTAssertFalse(app.buttons["mostra-nella-galleria"].firstMatch.exists,
+                       "aperta da Scatti non serve «Mostra nella galleria»")
+        app.buttons["Indietro"].firstMatch.tap()
+        sleep(2)
+        app.buttons["Nodi"].firstMatch.tap()
+        sleep(1)
+        let nodo = app.buttons.matching(identifier: "nodo").firstMatch
+        XCTAssertTrue(nodo.waitForExistence(timeout: 10))
+        nodo.tap()
+        sleep(2)
+        let griglia = app.collectionViews.firstMatch
+        XCTAssertTrue(griglia.waitForExistence(timeout: 10))
+        fotoAlCentro(griglia).tap()
+        sleep(2)
+        let mostra = app.buttons["mostra-nella-galleria"].firstMatch
+        XCTAssertTrue(mostra.waitForExistence(timeout: 5), "aperta da un nodo manca «Mostra nella galleria»")
+        mostra.tap()
+        sleep(3)
+        scatta("12-mostrata-nella-galleria")
+        XCTAssertTrue(app.buttons["Scatti"].firstMatch.isSelected, "non si è tornati in Scatti")
+        XCTAssertFalse(app.buttons["Indietro"].firstMatch.exists, "la foto o il nodo sono rimasti aperti")
+        XCTAssertTrue(app.collectionViews.firstMatch.exists)
+    }
+
     func testIndietroNeiNodi() {
         _ = apri()
         let sezione = app.buttons["Nodi"].firstMatch

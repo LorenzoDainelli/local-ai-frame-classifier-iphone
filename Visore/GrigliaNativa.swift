@@ -555,6 +555,7 @@ final class Timone {
 
     func vai(_ giorno: String) { griglia?.vai(giorno) }
     func inCima() { griglia?.inCima() }
+    func centra(_ id: Int64) { griglia?.centra(id) }
 }
 
 struct AzioniGriglia {
@@ -837,6 +838,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         } else {
             vista.contentOffset.y = -vista.adjustedContentInset.top
         }
+        provaCentro()
         aggiornaPeriodo(forza: true)
     }
 
@@ -1011,6 +1013,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         }
         chiestoA = -1
         if let meta { prova(meta) }
+        provaCentro()
     }
 
     private func mettiAlRovescio(aggiunti: Bool, vecchi: Int) {
@@ -1036,6 +1039,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         vista.layoutIfNeeded()
         chiestoA = -1
         if let meta { prova(meta) }
+        provaCentro()
         aggiornaPeriodo(forza: false)
     }
 
@@ -1215,6 +1219,25 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     func vai(_ giorno: String) {
         meta = giorno
         prova(giorno)
+    }
+
+    private var daCentrare: Int64?
+
+    func centra(_ id: Int64) {
+        daCentrare = id
+        provaCentro()
+    }
+
+    private func provaCentro() {
+        guard let id = daCentrare, largo > 0,
+              let i = scatti.firstIndex(where: { $0.id == id }), i < disposizione.quante else { return }
+        daCentrare = nil
+        meta = nil
+        molla.ferma()
+        let f = disposizione.cella(i)
+        vista.setContentOffset(CGPoint(x: vista.contentOffset.x, y: limita(f.midY - vista.bounds.height / 2)),
+                               animated: false)
+        vista.layoutIfNeeded()
     }
 
     private func prova(_ giorno: String) {
