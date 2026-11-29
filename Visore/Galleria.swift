@@ -497,6 +497,7 @@ struct GrigliaGiorni: View {
             if let menu { menu }
             if radice { AzioniDiTesta(raccolte: true) }
         }
+        .tastoDiTesta()
     }
 
     private func quanteDel(_ gruppo: GruppoDelGiorno) -> Int {

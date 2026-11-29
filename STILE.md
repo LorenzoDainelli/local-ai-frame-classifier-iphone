@@ -127,8 +127,11 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     vede la miniatura, mai fotogrammi a metà. Il video parte solo quando ha abbastanza dati
     per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
+    Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
+    mai una partenza che poi ricomincia da capo.
   - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla
-    foto vera con una dissolvenza breve; la foto intera, con tutti i suoi pixel, arriva
+    foto vera con una dissolvenza breve, già pronta per lo schermo; le foto vicine si
+    preparano solo quando la fila si è fermata, mai mentre scorre; la foto intera, con tutti i suoi pixel, arriva
     appena la ingrandisci con due dita. Mentre sei nella foto aperta la griglia sotto non si
     muove: si mette sulla foto giusta solo quando chiudi.
     All'apertura si vede subito la foto toccata, ferma, finché la fila delle pagine non è
@@ -141,7 +144,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   Sotto il nome: quante sottocategorie e il periodo. Il nome **non deve mai sovrapporsi né
   uscire dalla carta**: sta su 2 righe al massimo, il numero non si stringe e il nome ha la
   precedenza. Le righe entrano a cascata.
-- **Dentro un nodo**: in cima tre foto grandi, poi la carta dei numeri (scatti nel ramo, solo
+- **Dentro un nodo**: in cima tre foto grandi e nitide (le foto prese dall'originale alla
+  misura giusta, mai una miniatura piccola allargata), poi la carta dei numeri (scatti nel ramo, solo
   qui, periodo). Le sottocategorie a righe: le prime 4, poi «Mostra tutte». Poi «Negli anni»
   a barre che crescono, «Dove» a pillole e le persone in fila. Toccare un anno o un luogo
   lascia nella griglia solo quelle foto e compare la pillola con la × per toglierlo.
@@ -154,7 +158,8 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   griglia, e non scorre con le foto: così si preme sempre, anche nei nodi più grandi e dopo
   aver scorso. La testa gli lascia il posto. Il cuore del nodo si preme in un'area più
   grande del tondo. I tasti nella testa delle griglie (cuore, Scegli, tre puntini) rispondono
-  al primo tocco leggero, senza dover premere a lungo.
+  al primo tocco leggero, senza dover premere a lungo, e come i tasti di iPhone valgono anche
+  se il dito scivola un poco: partito da un tasto, il dito non fa scorrere la pagina.
 - **Persone**: in cima «Le più presenti», quattro volti con l'anello arancio che si riempie
   secondo quante foto hanno. Poi tutte dalla A alla Z, divise per lettera, con l'indice delle
   lettere a destra da toccare o strisciare. Al tocco il volto prende l'anello arancio.

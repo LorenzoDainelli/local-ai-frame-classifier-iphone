@@ -199,6 +199,25 @@ final class GrigliaProve: XCTestCase {
         XCTAssertFalse(app.staticTexts["COL CUORE"].exists, "tolto il cuore, il nodo resta in cima")
     }
 
+    func testIlCuoreDelNodoValeAncheSeIlDitoSiMuoveUnPo() {
+        _ = apri()
+        app.buttons["Nodi"].firstMatch.tap()
+        sleep(1)
+        let nodo = app.buttons.matching(identifier: "nodo").firstMatch
+        XCTAssertTrue(nodo.waitForExistence(timeout: 10))
+        nodo.tap()
+        sleep(2)
+        let cuore = app.buttons.matching(identifier: "cuore-nodo").firstMatch
+        XCTAssertTrue(cuore.waitForExistence(timeout: 10))
+        let prima = cuore.label
+        let da = cuore.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        da.press(forDuration: 0.05, thenDragTo: da.withOffset(CGVector(dx: 3, dy: 16)))
+        sleep(1)
+        XCTAssertNotEqual(cuore.label, prima, "col dito che scivola un poco il cuore non risponde")
+        if cuore.label != prima { cuore.tap(); sleep(1) }
+        XCTAssertEqual(cuore.label, prima)
+    }
+
     func testUltimaRigaSopraLaBarra() {
         let griglia = apri()
         let barra = app.tabBars.firstMatch

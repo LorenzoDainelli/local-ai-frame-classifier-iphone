@@ -601,13 +601,59 @@ struct GrigliaNativa: UIViewControllerRepresentable {
 
 private struct Cima: View {
     let dentro: AnyView
+    let tasti: TastiDiTesta
     let misura: (CGFloat) -> Void
 
     var body: some View {
         dentro
+            .environment(\.tastiDiTesta, tasti)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .coordinateSpace(.named(TastiDiTesta.spazio))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { misura($0) }
+    }
+}
+
+final class TastiDiTesta {
+    static let spazio = "cima-della-griglia"
+    var cornici: [UUID: CGRect] = [:]
+}
+
+extension EnvironmentValues {
+    @Entry var tastiDiTesta: TastiDiTesta? = nil
+}
+
+private struct TastoDiTesta: ViewModifier {
+    @Environment(\.tastiDiTesta) private var tasti
+    @State private var chi = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TastiDiTesta.spazio)) } action: { tasti?.cornici[chi] = $0 }
+            .onDisappear { tasti?.cornici[chi] = nil }
+    }
+}
+
+extension View {
+    func tastoDiTesta() -> some View { modifier(TastoDiTesta()) }
+}
+
+final class Scorrevole: UICollectionView {
+    weak var cima: UIView?
+    var tasti: TastiDiTesta?
+    private var toccato: CGPoint?
+
+    override func hitTest(_ punto: CGPoint, with evento: UIEvent?) -> UIView? {
+        if evento?.type == .touches { toccato = punto }
+        return super.hitTest(punto, with: evento)
+    }
+
+    override func touchesShouldCancel(in v: UIView) -> Bool {
+        if let toccato, let cima, let tasti,
+           tasti.cornici.values.contains(where: { cima.convert($0, to: self).insetBy(dx: -6, dy: -6).contains(toccato) }) {
+            return false
+        }
+        return super.touchesShouldCancel(in: v)
     }
 }
 
@@ -619,7 +665,7 @@ struct Ripresa: View {
     @ObservedObject var apparso: Apparso
     let contenuto: AnyView
 
-    var body: some View { contenuto.id(apparso.giro) }
+    var body: some View { contenuto.id(apparso.giro).environment(\.apertaDelTutto, apparso.giro > 0) }
 }
 
 final class Ospite: UIHostingController<AnyView> {
@@ -643,6 +689,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     private let disposizione = Disposizione()
     private var vista: UICollectionView!
     private let cima = UIHostingController(rootView: AnyView(EmptyView()))
+    private let tasti = TastiDiTesta()
     private var scatti: [Scatto] = []
     private var livello: Int
     private var livelloDaFuori: Int
@@ -691,7 +738,10 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        vista = UICollectionView(frame: view.bounds, collectionViewLayout: disposizione)
+        let scorrevole = Scorrevole(frame: view.bounds, collectionViewLayout: disposizione)
+        scorrevole.cima = cima.view
+        scorrevole.tasti = tasti
+        vista = scorrevole
         vista.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         vista.backgroundColor = .clear
         vista.contentInsetAdjustmentBehavior = .always
@@ -874,7 +924,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     }
 
     private func mettiCima() {
-        cima.rootView = AnyView(Cima(dentro: dati.cima) { [weak self] h in
+        cima.rootView = AnyView(Cima(dentro: dati.cima, tasti: tasti) { [weak self] h in
             DispatchQueue.main.async { self?.cimaAlta(h) }
         })
     }

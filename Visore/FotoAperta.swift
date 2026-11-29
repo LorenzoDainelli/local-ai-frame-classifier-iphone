@@ -21,6 +21,10 @@ enum Gesti {
     @MainActor static var sottoLaTesta: CGFloat { bordi.top + 62 }
 }
 
+extension EnvironmentValues {
+    @Entry var apertaDelTutto = true
+}
+
 @MainActor
 final class Originali {
     static let tutti = Originali()
@@ -72,36 +76,24 @@ final class Originali {
     }
 
     nonisolated static func decodifica(_ dati: Data, lato: CGFloat?) -> UIImage? {
-        if let lato, let fonte = CGImageSourceCreateWithData(dati as CFData, nil),
-           let cg = ridotta(fonte, lato: lato) {
-            return UIImage(cgImage: cg)
-        }
         var regole = UIImageReader.Configuration()
         regole.prefersHighDynamicRange = true
-        return UIImageReader(configuration: regole).image(data: dati)?.preparingForDisplay()
+        regole.preparesImagesForDisplay = true
+        if let lato {
+            var ridotte = regole
+            ridotte.preferredThumbnailSize = CGSize(width: lato, height: lato)
+            if let fatta = UIImageReader(configuration: ridotte).image(data: dati),
+               fatta.isHighDynamicRange || !conGuadagno(dati) {
+                return fatta
+            }
+        }
+        return UIImageReader(configuration: regole).image(data: dati)
     }
 
-    nonisolated private static func ridotta(_ fonte: CGImageSource, lato: CGFloat) -> CGImage? {
-        let opzioni: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: lato,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR,
-        ]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(fonte, 0, opzioni as CFDictionary) else { return nil }
-        if conGuadagno(fonte), !alta(cg) { return nil }
-        return cg
-    }
-
-    nonisolated private static func conGuadagno(_ fonte: CGImageSource) -> Bool {
-        CGImageSourceCopyAuxiliaryDataInfoAtIndex(fonte, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
+    nonisolated private static func conGuadagno(_ dati: Data) -> Bool {
+        guard let fonte = CGImageSourceCreateWithData(dati as CFData, nil) else { return false }
+        return CGImageSourceCopyAuxiliaryDataInfoAtIndex(fonte, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
             || CGImageSourceCopyAuxiliaryDataInfoAtIndex(fonte, 0, kCGImageAuxiliaryDataTypeHDRGainMap) != nil
-    }
-
-    nonisolated private static func alta(_ cg: CGImage) -> Bool {
-        guard let spazio = cg.colorSpace else { return false }
-        return CGColorSpaceUsesExtendedRange(spazio) || CGColorSpaceUsesITUR_2100TF(spazio)
     }
 }
 
@@ -116,6 +108,7 @@ struct FotoAperta: View {
     @EnvironmentObject var annunci: Annunci
     @EnvironmentObject var interfaccia: Interfaccia
     @Environment(\.dismiss) private var chiudi
+    @Environment(\.apertaDelTutto) private var apertaDelTutto
     @State private var colpi = 0
     @State private var corrente: Int64?
     @State private var controlli = true
@@ -145,7 +138,7 @@ struct FotoAperta: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(elenco.scatti) { s in
-                        Pagina(pacchetto: pacchetto, scatto: s, attiva: corrente == s.id, caricate: caricate,
+                        Pagina(pacchetto: pacchetto, scatto: s, attiva: posata && apertaDelTutto && corrente == s.id, caricate: caricate,
                                controlli: $controlli, ingrandita: $ingrandita, giu: $giu,
                                chiudi: { chiudi() }, mostraInfo: { info = s },
                                doppio: { doppioTocco(s) })
@@ -160,6 +153,9 @@ struct FotoAperta: View {
             .scaleEffect(x: rovescio ? -1 : 1, y: 1)
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $corrente)
+            .onScrollPhaseChange { _, fase in
+                if fase == .idle { prepara(intorno: corrente) }
+            }
             .scrollIndicators(.hidden)
             .scrollDisabled(ingrandita)
             .onScrollGeometryChange(for: CGFloat.self) { g in
@@ -230,13 +226,13 @@ struct FotoAperta: View {
             try? await Task.sleep(for: .milliseconds(400))
             posata = true
         }
+        .onChange(of: posata) { _, si in if si { prepara(intorno: corrente) } }
         .task(id: corrente) { await caricaIntorno(corrente) }
         .onChange(of: corrente) { _, nuovo in
             if let nuovo {
                 visto = nuovo
                 cassetto.vista(nuovo)
             }
-            prepara(intorno: nuovo)
         }
         .sheet(item: $info) { s in
             Informazioni(pacchetto: pacchetto, scatto: s)
@@ -263,8 +259,8 @@ struct FotoAperta: View {
                 _ = await Miniature.tutte.carica(pacchetto, mini, lato: 600)
                 caricate += 1
             }
-            if !s.video, Originali.tutti.pronto(s.posto) == nil {
-                _ = await Originali.tutti.carica(pacchetto, s.posto, presto: j == i)
+            if j == i, !s.video, Originali.tutti.pronto(s.posto) == nil {
+                _ = await Originali.tutti.carica(pacchetto, s.posto)
                 caricate += 1
             }
             guard !Task.isCancelled else { return }
@@ -426,7 +422,10 @@ struct Pagina: View {
         .simultaneousGesture(pizzico)
         .sensoryFeedback(.impact(weight: .medium), trigger: tenute)
         .task(id: scatto.id) { await carica() }
-        .onAppear { eAttiva = attiva }
+        .onAppear {
+            eAttiva = attiva
+            aggiorna(attiva: attiva)
+        }
         .onChange(of: attiva) { _, si in
             eAttiva = si
             aggiorna(attiva: si)

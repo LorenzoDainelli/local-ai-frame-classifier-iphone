@@ -52,6 +52,7 @@ extension View {
 }
 
 struct Miniatura: View {
+    static let latoDellaMini: CGFloat = 640
     let pacchetto: Pacchetto
     let scatto: Scatto?
     let lato: CGFloat
@@ -76,14 +77,16 @@ struct Miniatura: View {
                     immagine = nil
                     return
                 }
-                let posto = scatto.mini ?? scatto.posto
-                if let pronta = Miniature.tutte.pronta(posto) {
+                let serve = lato * scala
+                let piccola = scatto.mini ?? scatto.posto
+                let posto = !scatto.video && serve > Miniatura.latoDellaMini ? scatto.posto : piccola
+                if let pronta = Miniature.tutte.pronta(posto, lato: serve) {
                     immagine = pronta
                     return
                 }
-                immagine = nil
-                let caricata = await Miniature.tutte.carica(pacchetto, posto, lato: lato * scala)
-                withAnimation(Moto.passo) { immagine = caricata }
+                immagine = Miniature.tutte.pronta(piccola) ?? Miniature.tutte.pronta(posto)
+                let caricata = await Miniature.tutte.carica(pacchetto, posto, lato: serve)
+                if let caricata { withAnimation(Moto.passo) { immagine = caricata } }
             }
     }
 }
