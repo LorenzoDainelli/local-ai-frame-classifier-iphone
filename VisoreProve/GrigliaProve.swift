@@ -284,6 +284,25 @@ final class GrigliaProve: XCTestCase {
         XCTAssertLessThanOrEqual(spazio, sotto + 12, "l'ultima riga deve stare appena sopra la barra, senza una riga vuota")
     }
 
+    func testScegliNonTogliRighe() {
+        let griglia = apri()
+        app.buttons["Scegli"].firstMatch.tap()
+        sleep(2)
+        let cuore = app.buttons.matching(NSPredicate(format: "label == 'Metti il cuore' OR label == 'Togli il cuore'")).firstMatch
+        XCTAssertTrue(cuore.waitForExistence(timeout: 5), "scegliendo manca la barra in basso")
+        let alto = cuore.frame.minY - 5
+        let spazio = CGFloat(Double(griglia.value as? String ?? "") ?? -1)
+        let sotto = app.frame.maxY - alto
+        let a = XCTAttachment(string: "scegliendo · spazio sotto la griglia: \(spazio) · sotto la cima della barra: \(sotto)")
+        a.name = "spazio-scegliendo"
+        a.lifetime = .keepAlways
+        add(a)
+        scatta("10c-scegliendo")
+        XCTAssertGreaterThanOrEqual(spazio, sotto, "scegliendo l'ultima riga non deve finire sotto la barra")
+        XCTAssertLessThanOrEqual(spazio, sotto + 24, "scegliendo la griglia non deve perdere righe in fondo")
+        app.buttons["Annulla"].firstMatch.tap()
+    }
+
     func testRaccolteDalCuore() {
         _ = apri()
         let raccolte = app.buttons["raccolte"].firstMatch
