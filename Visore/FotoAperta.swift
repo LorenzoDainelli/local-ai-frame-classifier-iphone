@@ -712,8 +712,8 @@ struct ComandiVideo: View {
                 BarraVideo(movimento: movimento, trascino: $trascino)
                 if !tocco {
                     Button {
+                        Suono.scelta = movimento.muto
                         movimento.muto.toggle()
-                        Suono.scelta = !movimento.muto
                     } label: {
                         Image(systemName: movimento.muto ? "speaker.slash.fill" : "speaker.wave.2.fill")
                             .font(.system(size: 15))

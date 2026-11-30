@@ -8,23 +8,60 @@ enum Suono {
     enum Modo: Int { case muto, comeIlTelefono, sempre }
 
     static var scelta: Bool? {
-        didSet { decidi() }
+        didSet { decidi(poi: nil) }
     }
     private static var chi: Set<ObjectIdentifier> = []
+    private static var vanno: Set<ObjectIdentifier> = []
     private static var attuale: Modo?
+    private static var giro = 0
     private static let coda = DispatchQueue(label: "visore.suono", qos: .userInitiated)
 
-    static func avvio() { decidi() }
+    static func avvio() { decidi(poi: nil) }
 
-    static func metti(_ quale: AnyObject, suona: Bool) {
-        let id = ObjectIdentifier(quale)
-        if suona { chi.insert(id) } else { chi.remove(id) }
-        decidi()
+    static func cambierebbe(suona: Bool) -> Bool {
+        guard suona else { return false }
+        let voluto: Modo = scelta == true ? .sempre : .comeIlTelefono
+        return voluto.rawValue > (attuale?.rawValue ?? -1)
     }
 
-    private static func decidi() {
+    static func metti(_ quale: AnyObject, suona: Bool, poi: (@MainActor @Sendable () -> Void)? = nil) {
+        let id = ObjectIdentifier(quale)
+        vanno.insert(id)
+        if suona { chi.insert(id) } else { chi.remove(id) }
+        decidi(poi: poi)
+    }
+
+    static func basta(_ quale: AnyObject) {
+        let id = ObjectIdentifier(quale)
+        vanno.remove(id)
+        chi.remove(id)
+        decidi(poi: nil)
+    }
+
+    private static func decidi(poi: (@MainActor @Sendable () -> Void)?) {
         let voluto: Modo = chi.isEmpty ? .muto : scelta == true ? .sempre : .comeIlTelefono
-        guard voluto != attuale else { return }
+        giro += 1
+        let questo = giro
+        if voluto == attuale {
+            poi?()
+            return
+        }
+        if voluto.rawValue > (attuale?.rawValue ?? -1) {
+            applica(voluto, poi: poi)
+            return
+        }
+        poi?()
+        guard vanno.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            MainActor.assumeIsolated {
+                guard questo == giro, vanno.isEmpty else { return }
+                let ora: Modo = chi.isEmpty ? .muto : scelta == true ? .sempre : .comeIlTelefono
+                if ora != attuale { applica(ora, poi: nil) }
+            }
+        }
+    }
+
+    private static func applica(_ voluto: Modo, poi: (@MainActor @Sendable () -> Void)?) {
         attuale = voluto
         coda.async {
             let sessione = AVAudioSession.sharedInstance()
@@ -37,6 +74,8 @@ enum Suono {
                 try? sessione.setCategory(.playback, mode: .moviePlayback)
             }
             try? sessione.setActive(true)
+            guard let poi else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { poi() } }
         }
     }
 }
@@ -50,8 +89,9 @@ final class Movimento: ObservableObject {
 
     @Published var muto = true {
         didSet {
+            guard muto != oldValue else { return }
             lettore.isMuted = muto
-            senti()
+            if !muto, inCorso { suonaOra() }
         }
     }
     @Published private(set) var inCorso = false
@@ -69,6 +109,11 @@ final class Movimento: ObservableObject {
     private var orologio: Any?
     private var stato: NSKeyValueObservation?
     private var attesa: NSKeyValueObservation?
+    private var avvisi: [NSObjectProtocol] = []
+    private var sveglia: Task<Void, Never>?
+    private var vuoleAndare = false
+    private var pacchetto: Pacchetto?
+    private var posto: String?
 
     init() {
         lettore.isMuted = true
@@ -87,10 +132,74 @@ final class Movimento: ObservableObject {
             guard t.isNumeric else { return }
             MainActor.assumeIsolated { self?.tempo.secondi = t.seconds }
         }
+        guardaLaCorsa()
     }
 
-    private func senti() {
-        Suono.metti(self, suona: !muto && inCorso)
+    private func suonaOra() {
+        let andava = lettore.rate != 0
+        let cambia = Suono.cambierebbe(suona: true)
+        if cambia, andava { lettore.pause() }
+        Suono.metti(self, suona: true) { [weak self] in
+            guard cambia, andava, let self, self.inCorso, self.lettore.rate == 0 else { return }
+            self.lettore.play()
+        }
+    }
+
+    private func guardaLaCorsa() {
+        let centro = NotificationCenter.default
+        avvisi = [
+            centro.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+                let fine = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
+                MainActor.assumeIsolated {
+                    guard fine, let self, self.inCorso, self.vuoleAndare else { return }
+                    self.lettore.play()
+                }
+            },
+            centro.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.rifai() }
+            },
+        ]
+    }
+
+    private func veglia() {
+        sveglia?.cancel()
+        sveglia = Task { @MainActor [weak self] in
+            var prima = -1.0
+            var fermo = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, let self, self.inCorso else { return }
+                let ora = self.lettore.currentTime().seconds
+                let stato = self.lettore.timeControlStatus
+                if !self.vuoleAndare || stato == .paused || self.inViaggio || self.meta != nil || abs(ora - prima) > 0.01 {
+                    prima = ora
+                    fermo = 0
+                    continue
+                }
+                fermo += 1
+                if fermo == 3 {
+                    self.lettore.playImmediately(atRate: 1)
+                } else if fermo == 8 {
+                    self.rifai()
+                    return
+                }
+            }
+        }
+    }
+
+    private func rifai() {
+        guard inCorso, let pacchetto, let posto else { return }
+        let dove = lettore.currentTime()
+        let anello = inLoop
+        let andava = vuoleAndare
+        Task { @MainActor [weak self] in
+            let nuova = await Task.detached(priority: .userInitiated) {
+                try? VideoCifrato(pacchetto: pacchetto, posto: posto)
+            }.value
+            guard let self, let nuova, self.inCorso else { return }
+            self.fonte = nuova
+            self.parti(inAnello: anello, da: dove.isNumeric ? dove : nil, andava: andava)
+        }
     }
 
     func chiudi() {
@@ -98,6 +207,8 @@ final class Movimento: ObservableObject {
         if let orologio { lettore.removeTimeObserver(orologio) }
         stato?.invalidate()
         stato = nil
+        for a in avvisi { NotificationCenter.default.removeObserver(a) }
+        avvisi = []
         orologio = nil
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
         fineGiro = nil
@@ -116,6 +227,8 @@ final class Movimento: ObservableObject {
             return
         }
         self.fonte = fonte
+        self.pacchetto = pacchetto
+        self.posto = posto
         durata = d.seconds
         pronto = true
     }
@@ -128,7 +241,7 @@ final class Movimento: ObservableObject {
         parti(inAnello: true)
     }
 
-    private func parti(inAnello: Bool) {
+    private func parti(inAnello: Bool, da: CMTime? = nil, andava: Bool = true) {
         guard let fonte else { return }
         ferma()
         let elemento = AVPlayerItem(asset: fonte.asset)
@@ -149,7 +262,8 @@ final class Movimento: ObservableObject {
                     }
                 } else {
                     self.inCorso = false
-                    self.senti()
+                    self.vuoleAndare = false
+                    Suono.basta(self)
                 }
             }
         }
@@ -165,7 +279,18 @@ final class Movimento: ObservableObject {
                     switch stato {
                     case .readyToPlay:
                         self.attesa = nil
-                        self.avvia()
+                        if let da, da.seconds > 0.05 {
+                            self.lettore.seek(to: da, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                                DispatchQueue.main.async {
+                                    MainActor.assumeIsolated {
+                                        guard let self, self.qui(quale) else { return }
+                                        if andava { self.avvia() }
+                                    }
+                                }
+                            }
+                        } else if andava {
+                            self.avvia()
+                        }
                     case .failed:
                         self.attesa = nil
                         self.lettore.play()
@@ -183,8 +308,13 @@ final class Movimento: ObservableObject {
 
     private func avvia() {
         guard lettore.rate == 0 else { return }
-        senti()
-        lettore.play()
+        vuoleAndare = true
+        veglia()
+        let elemento = lettore.currentItem.map(ObjectIdentifier.init)
+        Suono.metti(self, suona: !muto) { [weak self] in
+            guard let self, let elemento, self.qui(elemento), self.vuoleAndare, self.lettore.rate == 0 else { return }
+            self.lettore.play()
+        }
     }
 
     func ferma() {
@@ -197,7 +327,10 @@ final class Movimento: ObservableObject {
         ripartire = false
         inLoop = false
         inCorso = false
-        senti()
+        vuoleAndare = false
+        sveglia?.cancel()
+        sveglia = nil
+        Suono.basta(self)
     }
 
     private var meta: CMTime?
@@ -215,7 +348,7 @@ final class Movimento: ObservableObject {
     }
 
     func fermaPerScorrere() -> Bool {
-        let andava = lettore.timeControlStatus == .playing
+        let andava = lettore.timeControlStatus != .paused
         if andava { lettore.pause() }
         return andava
     }
@@ -225,6 +358,7 @@ final class Movimento: ObservableObject {
     }
 
     func riparti() {
+        vuoleAndare = true
         ripartire = true
         if !inViaggio {
             ripartire = false
@@ -266,11 +400,18 @@ final class Movimento: ObservableObject {
         }
     }
 
+    func fermo(_ si: Bool) {
+        vuoleAndare = !si
+        if si { lettore.pause() } else { lettore.play() }
+    }
+
     func pausaOVai() {
         if !inPausa {
+            vuoleAndare = false
             lettore.pause()
             return
         }
+        vuoleAndare = true
         if lettore.currentItem == nil {
             parti(inAnello: inLoop)
             return

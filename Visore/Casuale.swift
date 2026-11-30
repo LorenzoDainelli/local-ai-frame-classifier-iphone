@@ -755,7 +755,7 @@ struct QuadroCasuale: View {
         .onChange(of: audio) { _, a in alza(a) }
         .onChange(of: fermo) { _, f in
             guard movimento.inCorso else { return }
-            if f { movimento.lettore.pause() } else { movimento.lettore.play() }
+            movimento.fermo(f)
         }
         .onDisappear { movimento.chiudi() }
     }
