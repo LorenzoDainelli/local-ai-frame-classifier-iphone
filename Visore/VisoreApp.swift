@@ -618,7 +618,8 @@ struct Galleria: View {
         .environmentObject(annunci)
         .modifier(ConAnnunci(annunci: annunci, sopra: interfaccia.scegliendo ? 72 : 76))
         .sheet(isPresented: $interfaccia.impostazioni) {
-            Impostazioni(pacchetto: pacchetto).environmentObject(cassetto).foglioStile()
+            NavigationStack { ImpostazioniVista(pacchetto: pacchetto).destinazioni(pacchetto) }
+                .environmentObject(cassetto).foglioStile()
         }
         .sheet(isPresented: $interfaccia.casuale, onDismiss: {
             guard let g = interfaccia.inAttesa else { return }
@@ -714,7 +715,9 @@ struct AzioniDiTesta: View {
                         .accessibilityIdentifier("raccolte")
                 }
                 Tondo(simbolo: "magnifyingglass", etichetta: "Cerca", presa: true) { interfaccia.cerca = true }
-                Tondo(simbolo: "gearshape", etichetta: "Impostazioni", presa: true) { interfaccia.impostazioni = true }
+                Tondo(simbolo: "gearshape", etichetta: "Impostazioni", presa: true) {
+                    if let vai { vai(QualiImpostazioni()) } else { interfaccia.impostazioni = true }
+                }
                 TastoCasuale { interfaccia.casuale = true }
                     .padding(.leading, 5)
             }
@@ -729,5 +732,6 @@ extension View {
             .navigationDestination(for: Coppia.self) { CoppiaVista(pacchetto: pacchetto, coppia: $0) }
             .navigationDestination(for: TutteLeRaccolte.self) { _ in RaccolteVista(pacchetto: pacchetto) }
             .navigationDestination(for: QualeRaccolta.self) { RaccoltaVista(pacchetto: pacchetto, quale: $0) }
+            .navigationDestination(for: QualiImpostazioni.self) { ImpostazioniVista(pacchetto: pacchetto, quali: $0) }
     }
 }

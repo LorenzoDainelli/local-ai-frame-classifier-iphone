@@ -303,6 +303,57 @@ final class GrigliaProve: XCTestCase {
         app.buttons["Annulla"].firstMatch.tap()
     }
 
+    func testNodiDiACasoUnLivelloAllaVolta() {
+        _ = apri()
+        let caso = app.buttons["A caso"].firstMatch
+        XCTAssertTrue(caso.waitForExistence(timeout: 10))
+        caso.tap()
+        sleep(2)
+        let foglio = app.scrollViews.firstMatch
+        let entra = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Entra in '")).firstMatch
+        var giri = 0
+        while !entra.exists && giri < 4 { foglio.swipeUp(); sleep(1); giri += 1 }
+        scatta("14a-a-caso-nodi")
+        guard entra.exists else { return }
+        entra.tap()
+        sleep(1)
+        scatta("14b-a-caso-dentro")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tutto '")).firstMatch.waitForExistence(timeout: 5),
+                      "dentro un nodo manca «Tutto questo nodo»")
+        let su = app.buttons["Torna a Nodi"].firstMatch
+        XCTAssertTrue(su.exists, "dentro un nodo manca la strada per tornare")
+        su.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tutto '")).firstMatch.exists,
+                       "la strada non torna ai nodi di partenza")
+    }
+
+    func testImpostazioniComeLeAltrePagine() {
+        _ = apri()
+        let ingranaggio = app.buttons["Impostazioni"].firstMatch
+        XCTAssertTrue(ingranaggio.waitForExistence(timeout: 10))
+        ingranaggio.tap()
+        sleep(2)
+        scatta("15a-impostazioni")
+        let blocco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Blocco'")).firstMatch
+        XCTAssertTrue(blocco.waitForExistence(timeout: 5), "in Impostazioni manca la riga Blocco")
+        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch.exists
+                      || app.buttons.matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch.exists,
+                      "in Impostazioni manca l'interruttore del vetro")
+        blocco.tap()
+        sleep(2)
+        scatta("15b-impostazioni-blocco")
+        XCTAssertTrue(app.staticTexts["Al rientro chiede Face ID"].firstMatch.waitForExistence(timeout: 5),
+                      "la pagina Blocco non si apre")
+        app.buttons["Indietro"].firstMatch.tap()
+        sleep(2)
+        XCTAssertTrue(blocco.waitForExistence(timeout: 5), "Indietro non torna a Impostazioni")
+        app.buttons["Indietro"].firstMatch.tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons["Scatti"].firstMatch.isSelected, "Indietro non torna a Scatti")
+        XCTAssertFalse(app.buttons["Indietro"].firstMatch.exists, "Impostazioni è rimasta aperta")
+    }
+
     func testRaccolteDalCuore() {
         _ = apri()
         let raccolte = app.buttons["raccolte"].firstMatch

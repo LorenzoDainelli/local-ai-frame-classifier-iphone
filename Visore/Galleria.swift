@@ -883,149 +883,436 @@ struct Spiegazione: View {
     }
 }
 
-struct Impostazioni: View {
+struct QualiImpostazioni: Hashable {
+    var argomento: ArgomentoImpostazioni? = nil
+}
+
+enum ArgomentoImpostazioni: String, Hashable, CaseIterable {
+    case firma, blocco, riservatezza, griglia, foto, caso, licenze
+
+    var titolo: String {
+        switch self {
+        case .firma: "Firma"
+        case .blocco: "Blocco"
+        case .riservatezza: "Riservatezza"
+        case .griglia: "Griglia"
+        case .foto: "Foto aperta"
+        case .caso: "A caso"
+        case .licenze: "Licenze"
+        }
+    }
+
+    var simbolo: String {
+        switch self {
+        case .firma: "signature"
+        case .blocco: "lock"
+        case .riservatezza: "eye.slash"
+        case .griglia: "arrow.up.left.and.arrow.down.right"
+        case .foto: "hand.tap"
+        case .caso: "shuffle"
+        case .licenze: "doc.text"
+        }
+    }
+
+    var sotto: String {
+        switch self {
+        case .firma: "Si rinnova con AltStore"
+        case .blocco: "Face ID al rientro, password ogni 7 giorni"
+        case .riservatezza: "Niente internet, un solo permesso"
+        case .griglia: "Più foto o più grandi, col pizzico"
+        case .foto: "Tocchi e gesti"
+        case .caso: "La mostra, tocco per tocco"
+        case .licenze: "SQLite, CryptoKit, Source Serif 4"
+        }
+    }
+
+    var fatti: [(String, String, String?)] {
+        switch self {
+        case .firma: [
+            ("arrow.clockwise", "Si rinnova con AltStore", "Avvia AltServer sul portatile"),
+            ("checkmark", "Rinnovare non tocca niente", "Il pacchetto resta com'è"),
+            ("exclamationmark.triangle", "Non cancellare l'app", "Porterebbe via il pacchetto: andrebbe ricopiato tutto dal PC"),
+        ]
+        case .blocco: [
+            ("rectangle.portrait.and.arrow.right", "Si chiude da solo", "Appena esci o cambi app"),
+            ("faceid", "Al rientro chiede Face ID", "Ogni volta che torni nel Visore"),
+            ("key", "La password torna ogni 7 giorni", "E dopo un riavvio o 5 Face ID falliti"),
+        ]
+        case .riservatezza: [
+            ("record.circle", "Si copre se registri lo schermo", "Anche se lo duplichi su un altro schermo"),
+            ("camera.viewfinder", "Negli screenshot esce nero", nil),
+            ("camera", "È una difesa parziale", "Una seconda fotocamera la supera"),
+            ("wifi.slash", "Niente internet", "Niente notifiche, niente tastiere di altre app"),
+            ("location", "Un solo permesso", "La posizione mentre è aperto, per il diario"),
+        ]
+        case .griglia: [
+            ("arrow.up.left.and.arrow.down.right", "Pizzica la griglia", "1, 3, 5, 15 o 31 foto per riga"),
+            ("calendar", "A 15 per riga", "In cima la data mostra i mesi"),
+            ("calendar", "A 31 per riga", "In cima la data mostra gli anni"),
+        ]
+        case .foto: [
+            ("hand.tap", "Un tocco", "Nasconde e rimostra tutto"),
+            ("hand.point.up", "Tieni premuto su una live photo", "Si muove finché tieni"),
+            ("heart", "Due tocchi", "Mettono il cuore"),
+            ("rectangle.split.3x1", "Le miniature in basso", "Toccane una per saltarci"),
+            ("arrow.down", "Giù di scatto", "Chiude la foto"),
+            ("arrow.up", "Su", "Mostra le informazioni"),
+        ]
+        case .caso: [
+            ("shuffle", "Il tasto arancio con le frecce", "Accanto all'ingranaggio: mescola foto, Live e video"),
+            ("checklist", "Scegli, poi guarda", "Tipo, nodi, persone e anni"),
+            ("arrow.left.and.right", "Tocca a destra o a sinistra", "Avanti o indietro"),
+            ("hand.tap", "Tocca al centro", "Nasconde i comandi"),
+            ("pause", "Tieni premuto", "Ferma la mostra"),
+            ("heart", "Due tocchi", "Mettono il cuore"),
+            ("arrow.down", "Giù", "Chiude"),
+        ]
+        case .licenze: [
+            ("cylinder", "SQLite", "Pubblico dominio"),
+            ("lock.shield", "CryptoKit", "Di Apple, compresa nel sistema"),
+            ("textformat", "Source Serif 4", "SIL Open Font License"),
+            ("chevron.left.forwardslash.chevron.right", "Il resto del Visore", "Scritto per questo progetto, senza librerie di altri"),
+        ]
+        }
+    }
+}
+
+enum StatoFirma {
+    static func giorni() -> Int? {
+        guard let scade = Firma.scadenza() else { return nil }
+        return scade <= Date() ? -1 : Firma.giorni(fino: scade)
+    }
+
+    static func breve() -> String? {
+        guard let g = giorni() else { return nil }
+        switch g {
+        case ..<0: return "scaduta"
+        case 0: return "oggi"
+        case 1: return "domani"
+        default: return "\(g) giorni"
+        }
+    }
+
+    static func avviso() -> Color? {
+        guard let g = giorni(), g <= 2 else { return nil }
+        return g <= 0 ? Tinta.male : Tinta.attenzione
+    }
+
+    static func testa() -> String {
+        guard let g = giorni() else { return "Come si vede e come si protegge il Visore" }
+        switch g {
+        case ..<0: return "La firma è scaduta: rinnovala con AltStore"
+        case 0: return "La firma scade oggi: rinnovala con AltStore"
+        case 1: return "La firma scade domani"
+        default: return "Firma valida ancora \(g) giorni"
+        }
+    }
+}
+
+struct IconaImpostazione: View {
+    let simbolo: String
+    var tinta: Color = Tinta.accento
+    var piena = false
+
+    var body: some View {
+        Image(systemName: simbolo)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(piena ? Color.white : tinta)
+            .frame(width: 34, height: 34)
+            .background(piena ? AnyShapeStyle(Tinta.arancio) : AnyShapeStyle(tinta.opacity(0.16)),
+                        in: piena ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous)))
+            .accessibilityHidden(true)
+    }
+}
+
+struct RigaImpostazione: View {
+    let simbolo: String
+    let titolo: String
+    var sotto: String? = nil
+    var valore: String? = nil
+    var tinta: Color = Tinta.accento
+    var tintaValore: Color = Tinta.tenue
+    var forte = false
+    var piena = false
+    var freccia = true
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconaImpostazione(simbolo: simbolo, tinta: tinta, piena: piena)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titolo)
+                    .font(.system(size: 15.5, weight: .medium))
+                    .foregroundStyle(Tinta.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let sotto {
+                    Text(sotto).font(.system(size: 12.5)).foregroundStyle(Tinta.tenue)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+            if let valore {
+                Text(valore)
+                    .font(.system(size: 13.5, weight: forte ? .semibold : .regular))
+                    .foregroundStyle(tintaValore)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            if freccia { Freccia() }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(minHeight: 60)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct InterruttoreImpostazione: View {
+    let simbolo: String
+    let titolo: String
+    let sotto: String
+    let acceso: Bool
+    var manca = false
+    let cambia: () -> Void
+
+    var body: some View {
+        Button(action: cambia) {
+            HStack(spacing: 12) {
+                IconaImpostazione(simbolo: simbolo)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titolo).font(.system(size: 15.5, weight: .medium)).foregroundStyle(Tinta.ink)
+                    Text(sotto).font(.system(size: 12.5)).foregroundStyle(Tinta.tenue)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Toggle("", isOn: .constant(acceso))
+                    .labelsHidden()
+                    .tint(Tinta.bene)
+                    .allowsHitTesting(false)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+            .opacity(manca ? 0.55 : 1)
+        }
+        .buttonStyle(Premibile())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(titolo)
+        .accessibilityValue(acceso ? "Acceso" : "Spento")
+        .accessibilityHint(sotto)
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+struct ImpostazioniVista: View {
     let pacchetto: Pacchetto
-    @AppStorage("visore.proporzioni") private var proporzioni = false
+    var quali = QualiImpostazioni()
     @EnvironmentObject var cassetto: Cassetto
     @Environment(\.dismiss) private var chiudi
+    @Environment(\.torna) private var torna
     @Environment(\.accessibilityReduceMotion) private var piano
+    @AppStorage("visore.proporzioni") private var proporzioni = false
     @AppStorage(Giro.chiave) private var giroVisto = false
     @AppStorage(Vetro.chiave) private var vetro = true
     @StateObject private var avvisi = Annunci()
-    @State private var quanti: Int
+    @State private var quanti = 0
     @State private var tremaVetro = 0
     @State private var apparso = false
+    @State private var compatta = false
 
-    init(pacchetto: Pacchetto) {
-        self.pacchetto = pacchetto
-        _quanti = State(initialValue: (try? pacchetto.archivio.quanti()) ?? 0)
-    }
+    private var titolo: String { quali.argomento?.titolo ?? "Impostazioni" }
 
-    private var notaVetro: String {
-        if !Vetro.vero(true) {
-            return UIAccessibility.isReduceTransparencyEnabled
-                ? "Spento perché su iPhone è attivo «Riduci trasparenza» (Accessibilità)."
-                : "Il vetro liquido arriva con iOS 26."
-        }
-        return "Acceso: tasti e barre di vetro che lascia vedere le foto sotto, come su iPhone. "
-            + "Spento: tasti pieni e barre opache."
+    private func indietro() {
+        if let torna { torna() } else { chiudi() }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TestaFoglio(titolo: "Impostazioni", sotto: "Come si vede e come si protegge il Visore.") { chiudi() }
-                TitolettoFoglio(testo: "Aspetto")
-                HStack(spacing: 8) {
-                    TesseraTipo(nome: "Vetro liquido", simbolo: "drop.halffull", quanti: nil,
-                                acceso: vetro && Vetro.vero(true), trema: tremaVetro,
-                                stato: !Vetro.vero(true) ? "Non c'è" : vetro ? "Acceso" : "Spento") { cambiaVetro() }
-                        .opacity(Vetro.vero(true) ? 1 : 0.55)
-                        .entra(apparso, 0, piano)
-                    TesseraTipo(nome: "Proporzioni vere", simbolo: "rectangle.grid.3x2", quanti: nil,
-                                acceso: proporzioni, trema: 0,
-                                stato: proporzioni ? "Accese" : "Spente") { proporzioni.toggle() }
-                        .entra(apparso, 1, piano)
-                }
-                NotaFoglio(testo: notaVetro)
-                    .contentTransition(.opacity)
-                    .animation(Moto.passo, value: vetro)
-                NotaFoglio(testo: "Spento: miniature quadrate, piene. Acceso: ogni foto con la sua forma, dentro il suo quadrato. "
-                           + "Pizzica la griglia: 1, 3, 5, 15 o 31 foto per riga. A 15 si vedono i mesi, a 31 gli anni.")
-                gruppo("Firma", 2) {
-                    if let scade = Firma.scadenza() {
-                        Text(Firma.aParole(fino: scade)).font(Carattere.piccolo).foregroundStyle(Tinta.ink)
-                            .padding(.top, 11)
-                    }
-                    Spiegazione(testo: "Si rinnova con AltStore, avviando AltServer sul portatile. Rinnovare non tocca niente. "
-                                + "Cancellare l'app e rimetterla porta via il pacchetto: andrebbe ricopiato tutto dal PC.")
-                }
-                gruppo("Blocco", 3) {
-                    Spiegazione(testo: "Il Visore si chiude appena esci o cambi app, e al rientro chiede Face ID. "
-                                + "La password torna ogni 7 giorni, dopo un riavvio e dopo 5 Face ID falliti.")
-                }
-                gruppo("Riservatezza", 4) {
-                    Spiegazione(testo: "Se lo schermo viene registrato o duplicato, il Visore si copre. Negli screenshot "
-                                + "esce nero. È una difesa parziale: una seconda fotocamera la supera.")
-                    Divider().overlay(Tinta.linea)
-                    Spiegazione(testo: "Il Visore non usa internet, non manda notifiche e non accetta le tastiere di altre app. "
-                                + "Chiede un solo permesso: la posizione mentre è aperto, per il diario.")
-                    Divider().overlay(Tinta.linea)
-                    if let dal = cassetto.diarioDal {
-                        VoceImpostazione(nome: "Diario dal", valore: Testi.giorno(String(dal.prefix(10))))
-                    } else {
-                        VoceImpostazione(nome: "Diario", valore: "ancora vuoto")
-                    }
-                }
-                gruppo("Foto aperta", 5) {
-                    Spiegazione(testo: "Un tocco nasconde e rimostra tutto. Tieni premuto su una live photo: si muove finché tieni. "
-                                + "Due tocchi mettono il cuore. In basso le miniature di prima e dopo: toccane una per saltarci. "
-                                + "Giù di scatto chiude, su mostra le informazioni.")
-                }
-                gruppo("A caso", 6) {
-                    Spiegazione(testo: "Il tasto arancio con le frecce, accanto all'ingranaggio, mescola foto, Live e video. "
-                                + "Scegli tipo, nodi, persone e anni, poi guarda. Tocca a destra o a sinistra per andare "
-                                + "avanti o indietro, al centro per nascondere i comandi. Tieni premuto per fermare, "
-                                + "due tocchi mettono il cuore, giù chiude.")
-                }
-                gruppo("Pacchetto", 7) {
-                    let info = pacchetto.archivio.informazioni()
-                    VoceImpostazione(nome: "Foto e video", valore: Testi.numero(quanti))
-                    if let fatto = info["fatto_il"] { VoceImpostazione(nome: "Fatto il", valore: Testi.istante(fatto)) }
-                    if let n = info["nuove_ultimo_travaso"], let quante = Int(n), quante > 0 {
-                        VoceImpostazione(nome: "Nuove nell'ultima copia", valore: Testi.numero(quante))
-                    }
-                    if let v = info["versione_officina"] { VoceImpostazione(nome: "Officina", valore: v) }
-                    VoceImpostazione(nome: "Visore",
-                                     valore: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                }
-                gruppo("Licenze", 8) {
-                    Spiegazione(testo: "SQLite: pubblico dominio. Crittografia: CryptoKit di Apple, compresa nel sistema. "
-                                + "Carattere Source Serif 4: SIL Open Font License. "
-                                + "Il resto del Visore è scritto per questo progetto e non usa librerie di altri.")
-                }
+                Testa(titolo: titolo, sottotitolo: sottotitolo, indietro: { indietro() }) { EmptyView() }
+                    .padding(.horizontal, -16)
+                if let a = quali.argomento { argomento(a) } else { radice }
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 640)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 100)
+            .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom, spacing: 0) { piede }
-        .modifier(ConAnnunci(annunci: avvisi, sopra: 140))
+        .segueLaTesta($compatta)
+        .testaCompatta(titolo, visibile: compatta, indietro: { indietro() }) { EmptyView() }
+        .background(Tinta.fondo.ignoresSafeArea())
+        .senzaBarraDiSistema()
+        .modifier(ConAnnunci(annunci: avvisi, sopra: 100))
         .sensoryFeedback(.selection, trigger: vetro)
         .sensoryFeedback(.selection, trigger: proporzioni)
         .sensoryFeedback(.warning, trigger: tremaVetro)
-        .task { apparso = true }
+        .task {
+            if quali.argomento == nil { quanti = (try? pacchetto.archivio.quanti()) ?? 0 }
+            apparso = true
+        }
     }
 
-    private func gruppo<Dentro: View>(_ titolo: String, _ i: Int, @ViewBuilder _ dentro: () -> Dentro) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            TitolettoFoglio(testo: titolo)
-            VStack(alignment: .leading, spacing: 0) { dentro() }
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cartaFoglio()
+    private var sottotitolo: String {
+        switch quali.argomento {
+        case nil, .firma?: StatoFirma.testa()
+        case let a?: a.sotto
         }
+    }
+
+    private func titoletto(_ testo: String, _ nota: String? = nil, _ i: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(testo.uppercased()).etichettaMaiuscola()
+            Spacer(minLength: 8)
+            if let nota { Text(nota).font(.system(size: 12)).foregroundStyle(Tinta.tenue) }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 22)
+        .padding(.bottom, 8)
         .entra(apparso, i, piano)
     }
 
-    private var piede: some View {
-        VStack(spacing: 9) {
-            Conteggio(quanti: quanti, testo: quanti == 1 ? "scatto nel pacchetto" : "scatti nel pacchetto")
-                .accessibilityElement(children: .combine)
-            Button {
-                chiudi()
-                giroVisto = false
-            } label: {
-                Label("Rivedi il giro di benvenuto", systemImage: "sparkles")
-            }
-            .buttonStyle(TastoPieno())
-            .shadow(color: Tinta.accento.opacity(0.32), radius: 12, y: 8)
+    private var notaVetro: String {
+        if !Vetro.vero(true) {
+            return UIAccessibility.isReduceTransparencyEnabled ? "Spento da «Riduci trasparenza»" : "Arriva con iOS 26"
         }
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
-        .piedeFoglio()
+        return vetro ? "Tasti e barre di vetro" : "Tasti pieni e barre opache"
+    }
+
+    private var diarioSotto: String {
+        guard let dal = cassetto.diarioDal else { return "Ancora vuoto" }
+        return "Dal \(Testi.giorno(String(dal.prefix(10))))"
+    }
+
+    private var versioneVisore: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    private func vai(_ a: ArgomentoImpostazioni) -> some View {
+        NavigationLink(value: QualiImpostazioni(argomento: a)) {
+            RigaImpostazione(simbolo: a.simbolo, titolo: a.titolo, sotto: a.sotto)
+        }
+        .buttonStyle(Premibile())
+    }
+
+    @ViewBuilder
+    private var radice: some View {
+        let info = pacchetto.archivio.informazioni()
+        titoletto("Aspetto", nil, 0)
+        Scheda {
+            InterruttoreImpostazione(simbolo: "drop.halffull", titolo: "Vetro liquido", sotto: notaVetro,
+                                     acceso: vetro && Vetro.vero(true), manca: !Vetro.vero(true)) { cambiaVetro() }
+            Separa(rientro: 60)
+            InterruttoreImpostazione(simbolo: "rectangle.grid.3x2", titolo: "Proporzioni vere",
+                                     sotto: proporzioni ? "Ogni foto con la sua forma" : "Miniature quadrate, piene",
+                                     acceso: proporzioni) { withAnimation(Moto.passo) { proporzioni.toggle() } }
+        }
+        .modifier(Trema(volte: tremaVetro))
+        .entra(apparso, 1, piano)
+        titoletto("Protezione", nil, 2)
+        Scheda {
+            NavigationLink(value: QualiImpostazioni(argomento: .firma)) {
+                RigaImpostazione(simbolo: "signature", titolo: "Firma", sotto: "Si rinnova con AltStore",
+                                 valore: StatoFirma.breve(), tinta: StatoFirma.avviso() ?? Tinta.accento,
+                                 tintaValore: StatoFirma.avviso() ?? Tinta.tenue, forte: StatoFirma.avviso() != nil)
+            }
+            .buttonStyle(Premibile())
+            Separa(rientro: 60)
+            vai(.blocco)
+            Separa(rientro: 60)
+            NavigationLink(value: QualiImpostazioni(argomento: .riservatezza)) {
+                RigaImpostazione(simbolo: "eye.slash", titolo: "Riservatezza", sotto: "Diario \(diarioSotto.lowercased())")
+            }
+            .buttonStyle(Premibile())
+        }
+        .entra(apparso, 3, piano)
+        titoletto("Come si usa", nil, 4)
+        Scheda {
+            vai(.griglia)
+            Separa(rientro: 60)
+            NavigationLink(value: QualiImpostazioni(argomento: .foto)) {
+                RigaImpostazione(simbolo: "hand.tap", titolo: "Foto aperta", sotto: "Tocchi e gesti",
+                                 valore: "\(ArgomentoImpostazioni.foto.fatti.count)")
+            }
+            .buttonStyle(Premibile())
+            Separa(rientro: 60)
+            NavigationLink(value: QualiImpostazioni(argomento: .caso)) {
+                RigaImpostazione(simbolo: "shuffle", titolo: "A caso", sotto: ArgomentoImpostazioni.caso.sotto,
+                                 valore: "\(ArgomentoImpostazioni.caso.fatti.count)", piena: true)
+            }
+            .buttonStyle(Premibile())
+            Separa(rientro: 60)
+            Button {
+                giroVisto = false
+                indietro()
+            } label: {
+                RigaImpostazione(simbolo: "sparkles", titolo: "Rivedi il giro di benvenuto", sotto: "\(Giro.passi.count) pagine, dall'inizio")
+            }
+            .buttonStyle(Premibile())
+        }
+        .entra(apparso, 5, piano)
+        titoletto("Pacchetto", "ultima copia dal PC", 6)
+        Numeri(voci: numeriPacchetto(info))
+            .entra(apparso, 7, piano)
+        Scheda {
+            RigaImpostazione(simbolo: "shippingbox", titolo: "Versioni",
+                             sotto: ["Visore \(versioneVisore)", info["versione_officina"].map { "Officina \($0)" }]
+                                .compactMap { $0 }.joined(separator: " · "),
+                             freccia: false)
+            Separa(rientro: 60)
+            vai(.licenze)
+        }
+        .padding(.top, 12)
+        .entra(apparso, 8, piano)
+    }
+
+    private func numeriPacchetto(_ info: [String: String]) -> [(String, String)] {
+        var voci: [(String, String)] = [(Testi.numero(quanti), quanti == 1 ? "scatto" : "scatti")]
+        if let n = info["nuove_ultimo_travaso"].flatMap(Int.init) { voci.append((Testi.numero(n), n == 1 ? "nuova" : "nuove")) }
+        if let fatto = info["fatto_il"], let q = quando(fatto) { voci.append(q) }
+        return voci
+    }
+
+    private func quando(_ testo: String) -> (String, String)? {
+        guard let data = ISO8601DateFormatter().date(from: testo) else { return nil }
+        let it = Locale(identifier: "it_IT")
+        return (data.formatted(.dateTime.day().month(.abbreviated).locale(it)),
+                "alle " + data.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(it)))
+    }
+
+    @ViewBuilder
+    private func argomento(_ a: ArgomentoImpostazioni) -> some View {
+        if a == .firma, let breve = StatoFirma.breve() {
+            Numeri(voci: [(breve, (StatoFirma.giorni() ?? 0) > 1 ? "alla scadenza" : "scade la firma"), ("AltStore", "per rinnovarla")])
+                .padding(.top, 6)
+                .entra(apparso, 0, piano)
+        }
+        Scheda {
+            ForEach(Array(a.fatti.enumerated()), id: \.offset) { i, f in
+                if i > 0 { Separa(rientro: 60) }
+                RigaImpostazione(simbolo: f.0, titolo: f.1, sotto: f.2,
+                                 tinta: f.0 == "exclamationmark.triangle" ? Tinta.attenzione : Tinta.accento,
+                                 piena: a == .caso && i == 0, freccia: false)
+            }
+        }
+        .padding(.top, 12)
+        .entra(apparso, 1, piano)
+        if a == .riservatezza {
+            titoletto("Diario", nil, 2)
+            Scheda {
+                RigaImpostazione(simbolo: "book.closed", titolo: "Diario", sotto: diarioSotto, freccia: false)
+            }
+            .entra(apparso, 3, piano)
+            Text("Ogni volta che apri il Visore: quando, per quanto, dove e quante foto. Resta sull'iPhone.")
+                .font(.system(size: 12.5)).foregroundStyle(Tinta.tenue)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4).padding(.top, 8)
+                .entra(apparso, 4, piano)
+        }
     }
 
     private func cambiaVetro() {

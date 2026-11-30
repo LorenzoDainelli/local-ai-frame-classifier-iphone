@@ -73,8 +73,10 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   pieno di 44 pt con le due frecce che si incrociano, 2 pt più staccato degli altri. È
   l'unico tasto colorato della testata. Il primo giorno ha un anello che pulsa piano.
 - **A caso** (bozza A scelta): il tasto apre un foglio con il tipo di scatto (Foto, Live,
-  Video: si accendono anche insieme, almeno uno resta acceso), i nodi (la freccia a sinistra
-  apre i sotto-nodi, rientrati, e ognuno si sceglie da solo), le persone, gli anni,
+  Video: si accendono anche insieme, almeno uno resta acceso), i nodi (un livello alla volta,
+  come in Impostazioni di iPhone: la riga sceglie il nodo, la freccia a destra entra nei figli;
+  in cima la strada fatta, che si tocca per tornare, e il nodo in cui sei in serif, poi «Tutto
+  questo nodo»; il nome va su due righe e «N scelti dentro» in arancio dice dove ci sono scelte), le persone, gli anni,
   tre interruttori (prima i preferiti, audio dei video, ricomincia alla fine) e il ritmo
   (3, 5 o 8 secondi). In fondo il numero di scatti corre verso quello nuovo e il tasto
   «Mescola e guarda» parte. La mostra è nera, a tutto schermo, come le storie: barre in

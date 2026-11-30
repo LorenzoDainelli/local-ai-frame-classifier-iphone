@@ -339,7 +339,9 @@ struct SceltaCasuale: View {
     @State private var perTipo: [String: Int] = [:]
     @State private var nodi: [Nodo] = []
     @State private var figli: [Int64: [Nodo]] = [:]
-    @State private var aperti: Set<Int64> = []
+    @State private var strada: [Nodo] = []
+    @State private var verso = 1
+    @State private var sceltiDentro: [Int64: Int] = [:]
     @State private var persone: [Persona] = []
     @State private var anni: [Anno] = []
     @State private var tremaTipo: [String: Int] = [:]
@@ -412,6 +414,7 @@ struct SceltaCasuale: View {
             apparso = true
         }
         .onChange(of: ricetta.mescola) { _, _ in conta() }
+        .onChange(of: ricetta.mescola.nodi) { _, _ in contaDentro() }
     }
 
     private var testa: some View {
@@ -423,65 +426,95 @@ struct SceltaCasuale: View {
         VStack(alignment: .leading, spacing: 0) {
             titoletto("Nodi", ricetta.mescola.nodi.isEmpty ? ("Tutti", { tuttiINodi() }) : ("Togli tutti", { cambia { $0.nodi = [] } }))
             VStack(spacing: 0) {
-                let frecce = conFrecce
-                ForEach(Array(voci.enumerated()), id: \.element.id) { i, v in
-                    VStack(spacing: 0) {
-                        if i > 0 { Divider().overlay(Tinta.linea).padding(.leading, attacco(v.livello, frecce) + 54) }
-                        rigaNodo(v, frecce)
-                    }
-                    .entra(apparso, i + 3, piano)
-                    .transition(.opacity.combined(with: .offset(y: -6)))
+                if let qui = strada.last {
+                    testaStrada(qui)
+                    Divider().overlay(Tinta.linea)
                 }
+                VStack(spacing: 0) {
+                    if let qui = strada.last {
+                        rigaNodo(qui, tutto: true, dentro: strada.dropLast().contains { ricetta.mescola.nodi.contains($0.id) })
+                    }
+                    let dentro = strada.contains { ricetta.mescola.nodi.contains($0.id) }
+                    ForEach(Array(livello.enumerated()), id: \.element.id) { i, n in
+                        VStack(spacing: 0) {
+                            if i > 0 || !strada.isEmpty { Divider().overlay(Tinta.linea).padding(.leading, 68) }
+                            rigaNodo(n, tutto: false, dentro: dentro)
+                        }
+                        .entra(apparso, i + 3, piano)
+                    }
+                }
+                .id(strada.last?.id ?? 0)
+                .transition(piano ? .opacity : .push(from: verso > 0 ? .trailing : .leading))
             }
+            .clipped()
             .cartaFoglio()
         }
     }
 
-    private var conFrecce: Bool {
-        nodi.contains { !(figli[$0.id] ?? []).isEmpty }
+    private var livello: [Nodo] {
+        guard let qui = strada.last else { return nodi }
+        return figli[qui.id] ?? []
     }
 
-    private var voci: [VoceNodo] {
-        var uscita: [VoceNodo] = []
-        let scelti = ricetta.mescola.nodi
-        func aggiungi(_ elenco: [Nodo], _ livello: Int, _ dentro: Bool) {
-            for n in elenco {
-                uscita.append(VoceNodo(nodo: n, livello: livello, dentro: dentro))
-                if aperti.contains(n.id), let sotto = figli[n.id], !sotto.isEmpty {
-                    aggiungi(sotto, livello + 1, dentro || scelti.contains(n.id))
+    private func testaStrada(_ qui: Nodo) -> some View {
+        let sopra = strada.count > 1 ? strada[strada.count - 2].nome : "Nodi"
+        let passi: [(String, Int)] = [("Nodi", -1)] + strada.dropLast().enumerated().map { ($0.element.nome, $0.offset) }
+        return HStack(alignment: .center, spacing: 0) {
+            Button { vai(strada.count - 2) } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Tinta.accento)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(Premuto(quanto: 0.9))
+            .accessibilityLabel("Torna a \(sopra)")
+            VStack(alignment: .leading, spacing: 2) {
+                ViewThatFits(in: .horizontal) {
+                    ForEach(0..<max(passi.count - 1, 1), id: \.self) { k in
+                        rigaPassi(passi, nascosti: k)
+                    }
                 }
+                Text(qui.nome)
+                    .font(Carattere.piccolo)
+                    .foregroundStyle(Tinta.ink)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 10)
+            .padding(.trailing, 14)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 4)
+    }
+
+    private func rigaPassi(_ passi: [(String, Int)], nascosti k: Int) -> some View {
+        let mostrati: [(String, Int, Bool)] = k == 0
+            ? passi.map { ($0.0, $0.1, false) }
+            : [(passi[0].0, passi[0].1, false), ("…", passi[k].1, true)] + passi.dropFirst(k + 1).map { ($0.0, $0.1, false) }
+        return HStack(spacing: 4) {
+            ForEach(Array(mostrati.enumerated()), id: \.offset) { i, p in
+                if i > 0 {
+                    Text("›").font(.system(size: 12.5)).foregroundStyle(Tinta.tenue).accessibilityHidden(true)
+                }
+                Button(p.0) { vai(p.1) }
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Tinta.accento)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityLabel(p.2 ? "Livelli nascosti" : "Torna a \(p.0)")
             }
         }
-        aggiungi(nodi, 0, false)
-        return uscita
     }
 
-    private func attacco(_ livello: Int, _ frecce: Bool) -> CGFloat {
-        (frecce ? 32 : 14) + CGFloat(livello) * 22
-    }
-
-    private func rigaNodo(_ v: VoceNodo, _ frecce: Bool) -> some View {
-        let n = v.nodo
+    private func rigaNodo(_ n: Nodo, tutto: Bool, dentro: Bool) -> some View {
         let on = ricetta.mescola.nodi.contains(n.id)
-        let aperto = aperti.contains(n.id)
         let sotto = figli[n.id] ?? []
+        let k = tutto ? 0 : (sceltiDentro[n.id] ?? 0)
+        var riga = tutto ? "\(Tipi.scatti(n.quantiColRamo)), compresi i rami sotto" : Tipi.scatti(n.quantiColRamo)
+        if !tutto, !sotto.isEmpty { riga += " · \(sotto.count) \(sotto.count == 1 ? "sottocategoria" : "sottocategorie")" }
+        let scelti = k > 0 ? " · \(k) \(k == 1 ? "scelto" : "scelti") dentro" : ""
         return HStack(spacing: 0) {
-            if frecce {
-                if sotto.isEmpty {
-                    Color.clear.frame(width: 28, height: 42)
-                } else {
-                    Button { apri(n) } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(aperto ? Tinta.accento : Tinta.tenue)
-                            .rotationEffect(.degrees(aperto ? 90 : 0))
-                            .frame(width: 28, height: 42)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(Premuto(quanto: 0.9))
-                    .accessibilityLabel(aperto ? "Chiudi \(n.nome)" : "Apri \(n.nome)")
-                }
-            }
             Button {
                 cambia { m in if on { m.nodi.remove(n.id) } else { m.nodi.insert(n.id) } }
             } label: {
@@ -490,25 +523,43 @@ struct SceltaCasuale: View {
                         .rotationEffect(.degrees(on ? -4 : 0))
                         .scaleEffect(on ? 1.05 : 1)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(n.nome).font(.system(size: 15.5, weight: .medium)).foregroundStyle(Tinta.ink).lineLimit(1)
-                        Text(Tipi.scatti(n.quantiColRamo)).font(Carattere.minore).foregroundStyle(Tinta.tenue)
+                        Text(tutto ? "Tutto questo nodo" : n.nome)
+                            .font(.system(size: 15.5, weight: .medium))
+                            .foregroundStyle(Tinta.ink)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        (Text(riga).foregroundStyle(Tinta.tenue) + Text(scelti).foregroundStyle(Tinta.accento))
+                            .font(Carattere.minore)
+                            .lineLimit(2)
                     }
                     Spacer(minLength: 8)
-                    Spunta(acceso: on || v.dentro, lato: 24)
-                        .opacity(v.dentro && !on ? 0.45 : 1)
+                    Spunta(acceso: on || dentro, lato: 24)
+                        .opacity(dentro && !on ? 0.45 : 1)
                 }
-                .padding(.trailing, 14)
+                .padding(.leading, 14)
                 .padding(.vertical, 9)
                 .contentShape(Rectangle())
                 .animation(Moto.molla, value: on)
             }
             .buttonStyle(Premuto(quanto: 0.98))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(n.nome)
-            .accessibilityValue(v.dentro && !on ? "\(Tipi.scatti(n.quantiColRamo)), già compreso" : Tipi.scatti(n.quantiColRamo))
+            .accessibilityLabel(tutto ? "Tutto \(n.nome)" : n.nome)
+            .accessibilityValue(dentro && !on ? "\(Tipi.scatti(n.quantiColRamo)), già compreso" : Tipi.scatti(n.quantiColRamo) + scelti)
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            if !tutto, !sotto.isEmpty {
+                Button { entra(n) } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Tinta.tenue)
+                        .frame(width: 44, height: 52)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(Premuto(quanto: 0.9))
+                .accessibilityLabel("Entra in \(n.nome)")
+            } else {
+                Color.clear.frame(width: 44, height: 1)
+            }
         }
-        .padding(.leading, attacco(v.livello, frecce) - (frecce ? 28 : 0))
     }
 
     private func guarda(_ elenco: [Nodo]) {
@@ -518,34 +569,49 @@ struct SceltaCasuale: View {
         }
     }
 
-    private func apri(_ n: Nodo) {
-        let aperto = aperti.contains(n.id)
-        if !aperto { guarda(figli[n.id] ?? []) }
+    private func entra(_ n: Nodo) {
+        guarda(figli[n.id] ?? [])
+        verso = 1
+        withAnimation(piano ? .linear(duration: 0.01) : Moto.passo) { strada.append(n) }
+    }
+
+    private func vai(_ i: Int) {
+        guard i < strada.count - 1 else { return }
+        verso = -1
         withAnimation(piano ? .linear(duration: 0.01) : Moto.passo) {
-            if aperto { aperti.remove(n.id) } else { aperti.insert(n.id) }
+            strada = i < 0 ? [] : Array(strada.prefix(i + 1))
         }
     }
 
-    private func apriIScelti() {
+    private func catena(_ id: Int64) -> [Nodo] {
         let a = pacchetto.archivio
+        var su = (try? a.nodo(id))?.genitoreId
+        var uscita: [Nodo] = []
+        while let g = su, uscita.count < 64, let n = try? a.nodo(g) {
+            uscita.insert(n, at: 0)
+            su = n.genitoreId
+        }
+        return uscita
+    }
+
+    private func contaDentro() {
+        var conti: [Int64: Int] = [:]
         for id in ricetta.mescola.nodi {
-            var su = (try? a.nodo(id))?.genitoreId
-            var passi = 0
-            while let g = su, passi < 64 {
-                aperti.insert(g)
-                su = (try? a.nodo(g))?.genitoreId
-                passi += 1
-            }
+            for n in catena(id) { conti[n.id, default: 0] += 1 }
         }
+        sceltiDentro = conti
+    }
+
+    private func apriIScelti() {
         guarda(nodi)
-        var coda = nodi
-        while !coda.isEmpty {
-            let n = coda.removeFirst()
-            guard aperti.contains(n.id) else { continue }
-            let sotto = figli[n.id] ?? []
-            guarda(sotto)
-            coda.append(contentsOf: sotto)
+        if ricetta.mescola.nodi.count == 1, let id = ricetta.mescola.nodi.first {
+            let su = catena(id)
+            let a = pacchetto.archivio
+            for n in su where figli[n.id] == nil { figli[n.id] = (try? a.nodi(figliDi: n.id)) ?? [] }
+            strada = su
+            guarda(livello)
         }
+        contaDentro()
     }
 
     private var sezionePersone: some View {
@@ -694,13 +760,6 @@ struct SceltaCasuale: View {
             chiudi()
         }
     }
-}
-
-struct VoceNodo: Identifiable {
-    let nodo: Nodo
-    let livello: Int
-    let dentro: Bool
-    var id: Int64 { nodo.id }
 }
 
 extension View {
