@@ -5,7 +5,7 @@ import VisoreKit
 
 @MainActor
 enum Suono {
-    enum Modo: Int { case muto, comeIlTelefono, sempre }
+    enum Modo: Int { case muto, suona }
 
     static var scelta: Bool? {
         didSet { decidi(poi: nil) }
@@ -20,8 +20,7 @@ enum Suono {
 
     static func cambierebbe(suona: Bool) -> Bool {
         guard suona else { return false }
-        let voluto: Modo = scelta == true ? .sempre : .comeIlTelefono
-        return voluto.rawValue > (attuale?.rawValue ?? -1)
+        return Modo.suona.rawValue > (attuale?.rawValue ?? -1)
     }
 
     static func metti(_ quale: AnyObject, suona: Bool, poi: (@MainActor @Sendable () -> Void)? = nil) {
@@ -39,7 +38,7 @@ enum Suono {
     }
 
     private static func decidi(poi: (@MainActor @Sendable () -> Void)?) {
-        let voluto: Modo = chi.isEmpty ? .muto : scelta == true ? .sempre : .comeIlTelefono
+        let voluto: Modo = chi.isEmpty ? .muto : .suona
         giro += 1
         let questo = giro
         if voluto == attuale {
@@ -55,7 +54,7 @@ enum Suono {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             MainActor.assumeIsolated {
                 guard questo == giro, vanno.isEmpty else { return }
-                let ora: Modo = chi.isEmpty ? .muto : scelta == true ? .sempre : .comeIlTelefono
+                let ora: Modo = chi.isEmpty ? .muto : .suona
                 if ora != attuale { applica(ora, poi: nil) }
             }
         }
@@ -68,9 +67,7 @@ enum Suono {
             switch voluto {
             case .muto:
                 try? sessione.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            case .comeIlTelefono:
-                try? sessione.setCategory(.soloAmbient, mode: .moviePlayback)
-            case .sempre:
+            case .suona:
                 try? sessione.setCategory(.playback, mode: .moviePlayback)
             }
             try? sessione.setActive(true)

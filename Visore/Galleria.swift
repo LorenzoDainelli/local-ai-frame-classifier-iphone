@@ -283,6 +283,9 @@ struct GrigliaGiorni: View {
     @AppStorage("visore.proporzioni") private var proporzioni = false
     @State private var visto: Int64 = 0
     @State private var sottoBarra: CGFloat = 94
+    @State private var sottoVisto: CGFloat = 94
+    @State private var fondoFermo = false
+    @State private var altaScelta: CGFloat = 60
     @State private var timone = Timone()
     @State private var etichetta: String?
     @State private var giu = true
@@ -321,12 +324,13 @@ struct GrigliaGiorni: View {
                           perGiorno: elenco.perGiorno, livello: i, proporzioni: proporzioni,
                           cuori: cassetto.cuori, scelti: scelti, visto: visto,
                           cima: comeIPhone ? AnyView(vuotoIPhone) : AnyView(sopra(linea)),
-                          fondo: sottoBarra + 6, timone: timone, azioni: azioniGriglia(linea),
+                          fondo: max(sottoBarra, scelti == nil ? 0 : altaScelta + Gesti.bordi.bottom) + 6, timone: timone, azioni: azioniGriglia(linea),
                           rovescio: comeIPhone, sottoTesta: comeIPhone ? altoTesta : 0)
                 .ignoresSafeArea(.container, edges: .vertical)
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { nuovo in
-            if abs(nuovo - sottoBarra) > 0.5 { sottoBarra = nuovo }
+            sottoVisto = nuovo
+            if scelti == nil, !fondoFermo, abs(nuovo - sottoBarra) > 0.5 { sottoBarra = nuovo }
         }
         .onChange(of: interfaccia.daCentrare?.id) { _, _ in centra() }
         .onAppear { centra() }
@@ -370,7 +374,7 @@ struct GrigliaGiorni: View {
         }
         .animation(.spring(duration: 0.25), value: anteprima?.id)
         .sensoryFeedback(.impact(weight: .medium), trigger: anteprima?.id) { _, nuovo in nuovo != nil }
-        .safeAreaInset(edge: .bottom) {
+        .overlay(alignment: .bottom) {
             if let scelti {
                 BarraScelta(quante: scelti.count, tuttiColCuore: tuttiColCuore, raccolta: raccolta,
                             impronte: { impronteScelte }, cuore: { acceso in
@@ -381,6 +385,9 @@ struct GrigliaGiorni: View {
                                     finito()
                                 }
                             }, togli: { chiedeTogli = true }, finito: finito)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altaScelta = $0 }
+                    .padding(.bottom, Gesti.bordi.bottom)
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -395,7 +402,16 @@ struct GrigliaGiorni: View {
         } message: {
             Text("Le foto restano nell'archivio: escono solo da questa raccolta.")
         }
-        .onChange(of: scelti == nil) { _, nessuno in interfaccia.scegliendo = !nessuno }
+        .onChange(of: scelti == nil) { _, nessuno in
+            interfaccia.scegliendo = !nessuno
+            fondoFermo = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600))
+                guard scelti == nil else { return }
+                fondoFermo = false
+                if abs(sottoVisto - sottoBarra) > 0.5 { sottoBarra = sottoVisto }
+            }
+        }
         .onDisappear { if scelti != nil { scelti = nil; interfaccia.scegliendo = false } }
     }
 

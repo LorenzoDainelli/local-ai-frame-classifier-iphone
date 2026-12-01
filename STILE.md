@@ -139,11 +139,10 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     vede la miniatura, mai fotogrammi a metà. Il video parte solo quando ha abbastanza dati
     per andare liscio, e se i dati finiscono aspetta e riparte da solo: mai fermo per sempre.
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
-  - **suono, come l'app Foto**: i video aperti e le live tenute premute suonano se l'iPhone
-    non è in silenzioso; in silenzioso restano muti, ma se tocchi l'altoparlante suonano lo
-    stesso. Se lo togli, restano muti anche i video dopo, finché non esci dal Visore. Quello
-    che parte muto da solo non ferma la musica che stai ascoltando. Togliere o mettere il
-    suono non ferma mai il video. Quando chiudi la foto il suono smette subito.
+  - **suono**: i video aperti e le live tenute premute suonano sempre, anche con l'iPhone
+    in silenzioso. Se togli l'audio con l'altoparlante, restano muti anche i video dopo,
+    finché non esci dal Visore. Quello che parte muto da solo non ferma la musica che stai
+    ascoltando. Togliere o mettere il suono non ferma e non fa scattare mai il video. Quando chiudi la foto il suono smette subito.
     Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
     mai una partenza che poi ricomincia da capo.
   - le foto si aprono alla misura dello schermo (con l'HDR) e passano dalla miniatura alla
