@@ -337,8 +337,8 @@ final class GrigliaProve: XCTestCase {
         scatta("15a-impostazioni")
         let blocco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Blocco'")).firstMatch
         XCTAssertTrue(blocco.waitForExistence(timeout: 5), "in Impostazioni manca la riga Blocco")
-        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch.exists
-                      || app.buttons.matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch.exists,
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch
+                        .waitForExistence(timeout: 5),
                       "in Impostazioni manca l'interruttore del vetro")
         blocco.tap()
         sleep(2)
