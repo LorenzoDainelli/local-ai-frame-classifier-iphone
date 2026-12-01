@@ -78,19 +78,67 @@ enum Suono {
 }
 
 struct MisuraVideo {
+    var apertoIl = Ritorno.adesso()
     var hdr: Bool?
+    var codifica = ""
+    var larghezza = 0
+    var altezza = 0
+    var fps: Double = 0
+    var mbit: Double = 0
+    var byteDelFile = 0
+    var durata: Double = 0
+    var guardato: Double = 0
     var luce: Double = 0
     var luceMassima: Double = 0
-    var fermate = 0
-    var fermo: Double = 0
+    var fermate: [Double] = []
+    var avantiAlFermo: [Double] = []
+    var brevi = 0
+    var salti = 0
+    var giri = 0
+    var consegnati = 0
+    var consegna: Double = 0
+    var richieste = 0
 
     @MainActor static var ultima: MisuraVideo?
+    @MainActor static weak var cassetto: Cassetto?
+
+    static let breve = 0.1
 
     var aParole: String {
-        let numero: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "it_IT"))) }
+        let it = Locale(identifier: "it_IT")
+        let uno: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(1)).locale(it)) }
+        let tempo: (Double) -> String = { s in
+            let t = Int(s.rounded())
+            return "\(t / 60):" + String(format: "%02d", t % 60)
+        }
         var pezzi = [hdr == true ? "HDR" : hdr == false ? "Non HDR" : "HDR non letto"]
-        if luceMassima > 0 { pezzi.append("luce in più \(numero(luce))× su \(numero(luceMassima))×") }
-        pezzi.append(fermate == 0 ? "mai fermo" : fermate == 1 ? "1 fermata, \(numero(fermo)) s" : "\(fermate) fermate, \(numero(fermo)) s")
+        if larghezza > 0 {
+            pezzi.append("\(codifica) \(larghezza)×\(altezza) \(uno(fps)) fps \(uno(mbit)) Mbit/s")
+        }
+        if durata > 0 { pezzi.append("durata \(tempo(durata)), guardato \(tempo(guardato))") }
+        if luceMassima > 0 { pezzi.append("luce in più \(uno(luce))× su \(uno(luceMassima))×") }
+        if fermate.isEmpty {
+            pezzi.append("mai fermo")
+        } else {
+            let totale = fermate.reduce(0, +)
+            var frase = fermate.count == 1 ? "1 fermata, \(uno(totale)) s" : "\(fermate.count) fermate, \(uno(totale)) s"
+            frase += ", la più lunga \(uno(fermate.max() ?? 0)) s"
+            if let poco = avantiAlFermo.min(), let tanto = avantiAlFermo.max() {
+                frase += ", pronto davanti \(uno(poco))–\(uno(tanto)) s"
+            }
+            pezzi.append(frase)
+        }
+        if brevi > 0 { pezzi.append("\(brevi) esitazioni sotto \(uno(MisuraVideo.breve)) s") }
+        if salti > 0 { pezzi.append("\(salti) salti") }
+        if giri > 0 { pezzi.append("\(giri) giri ricominciati") }
+        if consegnati > 0 {
+            let mega = Double(consegnati) / 1_000_000
+            var frase = "consegnati \(uno(mega)) MB"
+            if byteDelFile > 0 { frase += " (\(uno(Double(consegnati) / Double(byteDelFile))) volte il file)" }
+            if consegna > 0 { frase += " a \(uno(mega / consegna)) MB/s" }
+            frase += " in \(richieste) richieste"
+            pezzi.append(frase)
+        }
         return pezzi.joined(separator: " · ")
     }
 }
@@ -133,6 +181,8 @@ final class Movimento: ObservableObject {
     private var misura = MisuraVideo()
     private var partito = false
     private var fermoDal: Date?
+    private var inGiro = false
+    private var ultimoTempo: Double?
 
     init() {
         lettore.isMuted = true
@@ -166,30 +216,79 @@ final class Movimento: ObservableObject {
         switch stato {
         case .playing:
             partito = true
-            if let dal = fermoDal {
-                misura.fermo += Date().timeIntervalSince(dal)
-                fermoDal = nil
-            }
+            inGiro = false
+            chiudiFermata()
         case .waitingToPlayAtSpecifiedRate:
-            guard partito, fermoDal == nil, motivo == .toMinimizeStalls || motivo == .evaluatingBufferingRate else { return }
-            misura.fermate += 1
+            guard partito, fermoDal == nil, !inGiro, !inViaggio, meta == nil,
+                  motivo == .toMinimizeStalls || motivo == .evaluatingBufferingRate else { return }
             fermoDal = Date()
+            misura.avantiAlFermo.append(prontoDavanti())
         default:
-            if let dal = fermoDal {
-                misura.fermo += Date().timeIntervalSince(dal)
-                fermoDal = nil
-            }
+            chiudiFermata()
         }
         MisuraVideo.ultima = misura
     }
 
+    private func chiudiFermata() {
+        guard let dal = fermoDal else { return }
+        fermoDal = nil
+        let quanto = Date().timeIntervalSince(dal)
+        if quanto < MisuraVideo.breve {
+            misura.brevi += 1
+            misura.avantiAlFermo.removeLast()
+        } else {
+            misura.fermate.append(quanto)
+        }
+    }
+
+    private func prontoDavanti() -> Double {
+        guard let elemento = lettore.currentItem else { return 0 }
+        let ora = elemento.currentTime()
+        for valore in elemento.loadedTimeRanges {
+            let tratto = valore.timeRangeValue
+            if tratto.containsTime(ora) || tratto.start == ora {
+                return max(0, CMTimeGetSeconds(CMTimeRangeGetEnd(tratto)) - CMTimeGetSeconds(ora))
+            }
+        }
+        return 0
+    }
+
+    private func contaIlGuardato() {
+        let ora = lettore.currentTime()
+        guard ora.isNumeric else { return }
+        let t = ora.seconds
+        if let prima = ultimoTempo, lettore.timeControlStatus == .playing, t > prima, t - prima < 1.5 {
+            misura.guardato += t - prima
+        }
+        ultimoTempo = t
+    }
+
+    private func leggiLaConsegna() {
+        guard let fonte else { return }
+        let c = fonte.consegna()
+        misura.consegnati = c.byte
+        misura.consegna = c.secondi
+        misura.richieste = c.richieste
+    }
+
     private func guardaLaLuce() {
+        contaIlGuardato()
+        leggiLaConsegna()
+        MisuraVideo.ultima = misura
         guard lettore.timeControlStatus == .playing,
               let schermo = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.screen
         else { return }
         misura.luce = max(misura.luce, Double(schermo.currentEDRHeadroom))
         misura.luceMassima = max(misura.luceMassima, Double(schermo.potentialEDRHeadroom))
         MisuraVideo.ultima = misura
+    }
+
+    private func mettiNelRegistro() {
+        chiudiFermata()
+        leggiLaConsegna()
+        MisuraVideo.ultima = misura
+        guard partito else { return }
+        MisuraVideo.cassetto?.misuraVideo(misura.apertoIl, misura.aParole)
     }
 
     private func suonaOra() {
@@ -290,9 +389,29 @@ final class Movimento: ObservableObject {
         self.pacchetto = pacchetto
         self.posto = posto
         let hdr = try? await fonte.asset.loadTracks(withMediaCharacteristic: .containsHDRVideo)
-        misura = MisuraVideo(hdr: hdr.map { !$0.isEmpty })
+        var nuova = MisuraVideo(hdr: hdr.map { !$0.isEmpty })
+        nuova.durata = d.seconds
+        nuova.byteDelFile = fonte.lettore.dimensione
+        if let traccia = try? await fonte.asset.loadTracks(withMediaType: .video).first {
+            if let (lato, ritmo, dati, formati) = try? await traccia.load(.naturalSize, .nominalFrameRate,
+                                                                         .estimatedDataRate, .formatDescriptions) {
+                nuova.larghezza = Int(abs(lato.width).rounded())
+                nuova.altezza = Int(abs(lato.height).rounded())
+                nuova.fps = Double(ritmo)
+                nuova.mbit = Double(dati) / 1_000_000
+                if let primo = formati.first {
+                    let codice = CMFormatDescriptionGetMediaSubType(primo).bigEndian
+                    nuova.codifica = withUnsafeBytes(of: codice) { String(decoding: $0, as: UTF8.self) }
+                        .trimmingCharacters(in: .whitespaces)
+                }
+            }
+        }
+        misura = nuova
+        MisuraVideo.ultima = misura
         partito = false
         fermoDal = nil
+        inGiro = false
+        ultimoTempo = nil
         durata = d.seconds
         pronto = true
     }
@@ -315,6 +434,9 @@ final class Movimento: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.inLoop {
+                    self.inGiro = true
+                    self.misura.giri += 1
+                    self.ultimoTempo = nil
                     self.lettore.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] fatto in
                         guard fatto else { return }
                         DispatchQueue.main.async {
@@ -382,6 +504,7 @@ final class Movimento: ObservableObject {
     }
 
     func ferma() {
+        if inCorso { mettiNelRegistro() }
         attesa = nil
         lettore.pause()
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
@@ -443,6 +566,9 @@ final class Movimento: ObservableObject {
         guard let dove = meta else { return }
         let finale = esatta
         inViaggio = true
+        inGiro = true
+        misura.salti += 1
+        ultimoTempo = nil
         let margine = finale ? CMTime.zero : CMTime(value: 1, timescale: 20)
         lettore.currentItem?.cancelPendingSeeks()
         lettore.seek(to: dove, toleranceBefore: margine, toleranceAfter: margine) { [weak self] _ in

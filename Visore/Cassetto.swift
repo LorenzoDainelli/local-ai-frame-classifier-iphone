@@ -76,6 +76,10 @@ final class Cassetto: ObservableObject {
         diarioDal = ritorno.diarioDal()
     }
 
+    func misuraVideo(_ apertoIl: String, _ misura: String) {
+        try? ritorno?.misuraVideo(apertoIl, misura)
+    }
+
     @discardableResult
     private func fai(_ azione: (Ritorno) throws -> Void) -> Bool {
         guard let ritorno else {

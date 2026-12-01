@@ -56,7 +56,10 @@ public final class Ritorno {
             + "PRIMARY KEY (raccolta_id, impronta))",
         "CREATE TABLE IF NOT EXISTS diario (aperto_il TEXT PRIMARY KEY, durata_s INTEGER, "
             + "latitudine REAL, longitudine REAL, quante_foto INTEGER)",
+        "CREATE TABLE IF NOT EXISTS misure_video (aperto_il TEXT PRIMARY KEY, misura TEXT NOT NULL)",
     ]
+
+    public static let misureTenute = 300
 
     static let illeggibile = "Quello che avevi messo da parte su questo iPhone non si rilegge più. "
         + "Riparto da quello che il computer sapeva all'ultimo travaso, e il file che non si legge "
@@ -226,6 +229,22 @@ public final class Ritorno {
                        + "VALUES (?, ?, ?, ?, ?) ON CONFLICT(aperto_il) DO NOTHING",
                        [apertoIl, durataS as Any, latitudine as Any, longitudine as Any, quanteFoto as Any])
         }
+    }
+
+    public func misuraVideo(_ apertoIl: String, _ misura: String) throws {
+        try cambia {
+            try esegui("INSERT INTO misure_video (aperto_il, misura) VALUES (?, ?) "
+                       + "ON CONFLICT(aperto_il) DO UPDATE SET misura = excluded.misura", [apertoIl, misura])
+            try esegui("DELETE FROM misure_video WHERE aperto_il NOT IN "
+                       + "(SELECT aperto_il FROM misure_video ORDER BY aperto_il DESC LIMIT ?)",
+                       [Int64(Ritorno.misureTenute)])
+        }
+    }
+
+    public func misureVideo() -> [(apertoIl: String, misura: String)] {
+        (try? righe("SELECT aperto_il, misura FROM misure_video ORDER BY aperto_il DESC", []) {
+            ($0.testo(0) ?? "", $0.testo(1) ?? "")
+        }) ?? []
     }
 
     public func byte() throws -> Data {

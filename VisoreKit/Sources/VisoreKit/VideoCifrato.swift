@@ -30,8 +30,14 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
     private var turno = 0
     private var alLavoro = false
     private var consegnato = 0
+    private var occupato: Double = 0
+    private var richieste = 0
 
     func consegnati() -> Int { coda.sync { consegnato } }
+
+    public func consegna() -> (byte: Int, secondi: Double, richieste: Int) {
+        coda.sync { (consegnato, occupato, richieste) }
+    }
 
     public func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         shouldWaitForLoadingOfRequestedResource richiesta: AVAssetResourceLoadingRequest) -> Bool {
@@ -45,6 +51,7 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
             return true
         }
         attese.append(richiesta)
+        richieste += 1
         if !alLavoro {
             alLavoro = true
             coda.async { [weak self] in self?.unPasso() }
@@ -79,6 +86,8 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
             attese.remove(at: turno)
             richiesta.finishLoading()
         } else {
+            let via = CFAbsoluteTimeGetCurrent()
+            defer { occupato += CFAbsoluteTimeGetCurrent() - via }
             do {
                 let finoA = min(fine, (dove / VideoCifrato.pezzo + 1) * VideoCifrato.pezzo)
                 let pezzo = try lettore.leggi(da: dove, quanti: finoA - dove)

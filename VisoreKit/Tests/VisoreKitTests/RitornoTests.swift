@@ -77,6 +77,7 @@ final class RitornoTests: XCTestCase {
             "raccolte": "SELECT id, nome, creata_il FROM raccolte ORDER BY id",
             "raccolte_scatti": "SELECT raccolta_id, impronta FROM raccolte_scatti ORDER BY raccolta_id, impronta",
             "diario": "SELECT aperto_il, durata_s, quante_foto FROM diario ORDER BY aperto_il",
+            "misure_video": "SELECT aperto_il, misura FROM misure_video ORDER BY aperto_il",
         ]
         for (nome, sql) in domande {
             var s: OpaquePointer?
@@ -153,6 +154,23 @@ final class RitornoTests: XCTestCase {
         XCTAssertEqual(riaperto.raccolte().map(\.nome), ["Mare 2025"])
         let resti = try FileManager.default.contentsOfDirectory(atPath: cartella.path)
         XCTAssertEqual(resti, ["ritorno.db"])
+    }
+
+    func testLeMisureDeiVideoSiAggiornanoEsiTengonoLeUltime() throws {
+        let k = try chiave()
+        let r = try Ritorno(dove: dove, chiave: k, scorta: Scorta())
+        try r.misuraVideo("2026-12-01T18:00:00Z", "HDR · mai fermo")
+        try r.misuraVideo("2026-12-01T18:00:00Z", "HDR · 2 fermate, 1,0 s")
+        XCTAssertEqual(try leggiComeIlComputer(k)["misure_video"],
+                       [["2026-12-01T18:00:00Z", "HDR · 2 fermate, 1,0 s"]])
+        for i in 0..<(Ritorno.misureTenute + 5) {
+            try r.misuraVideo(String(format: "2026-12-02T%02d:%02d:00Z", i / 60, i % 60), "Non HDR · mai fermo")
+        }
+        let tenute = r.misureVideo()
+        XCTAssertEqual(tenute.count, Ritorno.misureTenute)
+        XCTAssertEqual(tenute.first?.apertoIl, String(format: "2026-12-02T%02d:%02d:00Z",
+                                                       (Ritorno.misureTenute + 4) / 60, (Ritorno.misureTenute + 4) % 60))
+        XCTAssertFalse(tenute.contains { $0.apertoIl == "2026-12-01T18:00:00Z" })
     }
 
     func testUnaRaccoltaSenzaNomeNonSiFa() throws {

@@ -163,6 +163,7 @@ final class StatoVisore: ObservableObject {
                     self.attesaFino = nil
                     self.avviso = nil
                     self.cassetto = Cassetto(pacchetto: p, dove: Deposito.ritorno(prova: false))
+                    MisuraVideo.cassetto = self.cassetto
                     self.pacchetto = p
                     self.occupato = false
                 }
@@ -191,6 +192,7 @@ final class StatoVisore: ObservableObject {
                 await MainActor.run {
                     self.avviso = nil
                     self.cassetto = Cassetto(pacchetto: p, dove: Deposito.ritorno(prova: true))
+                    MisuraVideo.cassetto = self.cassetto
                     self.pacchetto = p
                     self.occupato = false
                 }
