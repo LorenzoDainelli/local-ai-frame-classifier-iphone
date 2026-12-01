@@ -375,21 +375,24 @@ struct GrigliaGiorni: View {
         .animation(.spring(duration: 0.25), value: anteprima?.id)
         .sensoryFeedback(.impact(weight: .medium), trigger: anteprima?.id) { _, nuovo in nuovo != nil }
         .overlay(alignment: .bottom) {
-            if let scelti {
-                BarraScelta(quante: scelti.count, tuttiColCuore: tuttiColCuore, raccolta: raccolta,
-                            impronte: { impronteScelte }, cuore: { acceso in
-                                let n = impronteScelte.count
-                                if cassetto.cuore(impronteScelte, acceso: acceso) {
-                                    annunci.di(acceso ? "Cuore a \(Testi.foto(n))" : "Cuore tolto a \(Testi.foto(n))",
-                                               simbolo: acceso ? "heart.fill" : "heart.slash")
-                                    finito()
-                                }
-                            }, togli: { chiedeTogli = true }, finito: finito)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altaScelta = $0 }
-                    .padding(.bottom, Gesti.bordi.bottom)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            ZStack(alignment: .bottom) {
+                if let scelti {
+                    BarraScelta(quante: scelti.count, tuttiColCuore: tuttiColCuore, raccolta: raccolta,
+                                impronte: { impronteScelte }, cuore: { acceso in
+                                    let n = impronteScelte.count
+                                    if cassetto.cuore(impronteScelte, acceso: acceso) {
+                                        annunci.di(acceso ? "Cuore a \(Testi.foto(n))" : "Cuore tolto a \(Testi.foto(n))",
+                                                   simbolo: acceso ? "heart.fill" : "heart.slash")
+                                        finito()
+                                    }
+                                }, togli: { chiedeTogli = true }, finito: finito)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altaScelta = $0 }
+                        .padding(.bottom, Gesti.bordi.bottom)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         .confirmationDialog("Togliere dalla raccolta?", isPresented: $chiedeTogli, titleVisibility: .visible) {
             Button(impronteScelte.count == 1 ? "Togli 1 foto" : "Togli \(Testi.numero(impronteScelte.count)) foto",
