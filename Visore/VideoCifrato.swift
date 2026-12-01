@@ -77,6 +77,24 @@ enum Suono {
     }
 }
 
+struct MisuraVideo {
+    var hdr: Bool?
+    var luce: Double = 0
+    var luceMassima: Double = 0
+    var fermate = 0
+    var fermo: Double = 0
+
+    @MainActor static var ultima: MisuraVideo?
+
+    var aParole: String {
+        let numero: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "it_IT"))) }
+        var pezzi = [hdr == true ? "HDR" : hdr == false ? "Non HDR" : "HDR non letto"]
+        if luceMassima > 0 { pezzi.append("luce in più \(numero(luce))× su \(numero(luceMassima))×") }
+        pezzi.append(fermate == 0 ? "mai fermo" : fermate == 1 ? "1 fermata, \(numero(fermo)) s" : "\(fermate) fermate, \(numero(fermo)) s")
+        return pezzi.joined(separator: " · ")
+    }
+}
+
 final class Orologio: ObservableObject {
     @Published var secondi: Double = 0
 }
@@ -111,6 +129,10 @@ final class Movimento: ObservableObject {
     private var vuoleAndare = false
     private var pacchetto: Pacchetto?
     private var posto: String?
+    private var corsa: NSKeyValueObservation?
+    private var misura = MisuraVideo()
+    private var partito = false
+    private var fermoDal: Date?
 
     init() {
         lettore.isMuted = true
@@ -130,6 +152,44 @@ final class Movimento: ObservableObject {
             MainActor.assumeIsolated { self?.tempo.secondi = t.seconds }
         }
         guardaLaCorsa()
+        corsa = lettore.observe(\.timeControlStatus, options: [.new]) { [weak self] lettore, _ in
+            let stato = lettore.timeControlStatus
+            let motivo = lettore.reasonForWaitingToPlay
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.segna(stato, motivo) }
+            }
+        }
+    }
+
+    private func segna(_ stato: AVPlayer.TimeControlStatus, _ motivo: AVPlayer.WaitingReason?) {
+        guard inCorso else { return }
+        switch stato {
+        case .playing:
+            partito = true
+            if let dal = fermoDal {
+                misura.fermo += Date().timeIntervalSince(dal)
+                fermoDal = nil
+            }
+        case .waitingToPlayAtSpecifiedRate:
+            guard partito, fermoDal == nil, motivo == .toMinimizeStalls || motivo == .evaluatingBufferingRate else { return }
+            misura.fermate += 1
+            fermoDal = Date()
+        default:
+            if let dal = fermoDal {
+                misura.fermo += Date().timeIntervalSince(dal)
+                fermoDal = nil
+            }
+        }
+        MisuraVideo.ultima = misura
+    }
+
+    private func guardaLaLuce() {
+        guard lettore.timeControlStatus == .playing,
+              let schermo = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.screen
+        else { return }
+        misura.luce = max(misura.luce, Double(schermo.currentEDRHeadroom))
+        misura.luceMassima = max(misura.luceMassima, Double(schermo.potentialEDRHeadroom))
+        MisuraVideo.ultima = misura
     }
 
     private func suonaOra() {
@@ -166,6 +226,7 @@ final class Movimento: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, let self, self.inCorso else { return }
+                self.guardaLaLuce()
                 let ora = self.lettore.currentTime().seconds
                 let stato = self.lettore.timeControlStatus
                 if !self.vuoleAndare || stato == .paused || self.inViaggio || self.meta != nil || abs(ora - prima) > 0.01 {
@@ -204,6 +265,8 @@ final class Movimento: ObservableObject {
         if let orologio { lettore.removeTimeObserver(orologio) }
         stato?.invalidate()
         stato = nil
+        corsa?.invalidate()
+        corsa = nil
         for a in avvisi { NotificationCenter.default.removeObserver(a) }
         avvisi = []
         orologio = nil
@@ -226,6 +289,10 @@ final class Movimento: ObservableObject {
         self.fonte = fonte
         self.pacchetto = pacchetto
         self.posto = posto
+        let hdr = try? await fonte.asset.loadTracks(withMediaCharacteristic: .containsHDRVideo)
+        misura = MisuraVideo(hdr: hdr.map { !$0.isEmpty })
+        partito = false
+        fermoDal = nil
         durata = d.seconds
         pronto = true
     }

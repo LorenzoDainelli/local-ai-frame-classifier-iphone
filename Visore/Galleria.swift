@@ -1280,6 +1280,9 @@ struct ImpostazioniVista: View {
                                 .compactMap { $0 }.joined(separator: " · "),
                              freccia: false)
             Separa(rientro: 60)
+            RigaImpostazione(simbolo: "film", titolo: "Ultimo video aperto",
+                             sotto: MisuraVideo.ultima?.aParole ?? "Ancora nessuno", freccia: false)
+            Separa(rientro: 60)
             vai(.licenze)
         }
         .padding(.top, 12)
