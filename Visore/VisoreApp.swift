@@ -601,7 +601,7 @@ struct Galleria: View {
         .sensoryFeedback(.selection, trigger: qui)
         .overlay(alignment: .bottom) {
             if !interfaccia.scegliendo, let scade = Firma.scadenza(), Firma.giorni(fino: scade) <= 2 {
-                Text(Firma.aParole(fino: scade) + " Rinnovala con AltStore sul portatile.")
+                Text(Firma.aParole(fino: scade) + (scade > Date() && Firma.giorni(fino: scade) >= 1 ? " Rinnovala con AltStore sul portatile." : ""))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Tinta.suAccento)
                     .multilineTextAlignment(.center)
