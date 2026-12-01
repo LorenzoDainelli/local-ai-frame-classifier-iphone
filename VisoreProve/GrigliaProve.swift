@@ -343,7 +343,8 @@ final class GrigliaProve: XCTestCase {
         blocco.tap()
         sleep(2)
         scatta("15b-impostazioni-blocco")
-        XCTAssertTrue(app.staticTexts["Al rientro chiede Face ID"].firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Al rientro chiede Face ID'")).firstMatch
+                        .waitForExistence(timeout: 5),
                       "la pagina Blocco non si apre")
         app.buttons["Indietro"].firstMatch.tap()
         sleep(2)
