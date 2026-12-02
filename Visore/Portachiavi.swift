@@ -12,6 +12,9 @@ enum Lettura {
 enum Portachiavi {
     static let servizio = "visore.forziere"
     static let conto = "password"
+    static let etichetta = Data("visore.forziere.chiave".utf8)
+    static let algoritmo = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
+    static var chiusa: URL { Deposito.cartellaRitorno.appendingPathComponent("forziere.bin") }
     static let segnalibro = "visore.cartella"
     static let scritta = "visore.password.scritta"
     static let avvio = "visore.password.avvio"
@@ -24,20 +27,47 @@ enum Portachiavi {
     }
 
     static func salva(password: String, cartella: URL?) {
-        guard let controllo = SecAccessControlCreateWithFlags(
-            nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, nil) else { return }
         dimenticaPassword()
-        var nuovo = base
-        nuovo[kSecValueData as String] = Data(password.utf8)
-        nuovo[kSecAttrAccessControl as String] = controllo
-        guard SecItemAdd(nuovo as CFDictionary, nil) == errSecSuccess else { return }
+        guard let controllo = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return }
+        let attributi: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeySizeInBits as String: 256,
+            kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
+            kSecPrivateKeyAttrs as String: [
+                kSecAttrIsPermanent as String: true,
+                kSecAttrApplicationTag as String: etichetta,
+                kSecAttrAccessControl as String: controllo,
+            ] as [String: Any],
+        ]
+        guard let privata = SecKeyCreateRandomKey(attributi as CFDictionary, nil),
+              let pubblica = SecKeyCopyPublicKey(privata),
+              let chiuso = SecKeyCreateEncryptedData(pubblica, algoritmo, Data(password.utf8) as CFData, nil) as Data?
+        else {
+            SecItemDelete(chiave as CFDictionary)
+            return
+        }
+        Deposito.prepara()
+        do {
+            try chiuso.write(to: chiusa, options: [.atomic, .completeFileProtection])
+        } catch {
+            SecItemDelete(chiave as CFDictionary)
+            return
+        }
+        Deposito.fuoriDalBackup(chiusa)
         let d = UserDefaults.standard
         d.set(Date(), forKey: scritta)
         d.set(avvioDelTelefono, forKey: avvio)
         d.set(0, forKey: fallimenti)
         if let dati = try? cartella?.bookmarkData() {
-            d.set(dati, forKey: segnalibro)
+            Privato.scrivi(segnalibro, [dati.base64EncodedString()])
         }
+    }
+
+    static var chiave: [String: Any] {
+        [kSecClass as String: kSecClassKey,
+         kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+         kSecAttrApplicationTag as String: etichetta]
     }
 
     static var base: [String: Any] {
@@ -58,7 +88,7 @@ enum Portachiavi {
     }
 
     static func cartella() -> URL? {
-        guard let dati = UserDefaults.standard.data(forKey: segnalibro) else { return nil }
+        guard let testo = Privato.leggi(segnalibro).first, let dati = Data(base64Encoded: testo) else { return nil }
         var vecchio = false
         return try? URL(resolvingBookmarkData: dati, bookmarkDataIsStale: &vecchio)
     }
@@ -71,25 +101,67 @@ enum Portachiavi {
         let contesto = LAContext()
         contesto.localizedReason = "Apri l'archivio"
         contesto.localizedFallbackTitle = ""
-        var domanda = base
-        domanda[kSecReturnData as String] = true
+        if !FileManager.default.fileExists(atPath: chiusa.path) {
+            let vecchia = leggiNelPortachiavi(contesto)
+            if case .password(let testo) = vecchia {
+                let d = UserDefaults.standard
+                let quando = d.object(forKey: scritta)
+                let avvioAllora = d.object(forKey: avvio)
+                salva(password: testo, cartella: cartella())
+                if d.object(forKey: scritta) != nil {
+                    d.set(quando, forKey: scritta)
+                    d.set(avvioAllora, forKey: avvio)
+                }
+            }
+            return vecchia
+        }
+        var domanda = chiave
+        domanda[kSecReturnRef as String] = true
         domanda[kSecUseAuthenticationContext as String] = contesto
         var risultato: CFTypeRef?
-        let esito = SecItemCopyMatching(domanda as CFDictionary, &risultato)
-        switch esito {
-        case errSecSuccess:
-            guard let dati = risultato as? Data, let testo = String(data: dati, encoding: .utf8) else {
+        guard SecItemCopyMatching(domanda as CFDictionary, &risultato) == errSecSuccess,
+              let trovata = risultato, CFGetTypeID(trovata) == SecKeyGetTypeID(),
+              let chiuso = try? Data(contentsOf: chiusa) else {
+            dimenticaPassword()
+            return .assente
+        }
+        var guaio: Unmanaged<CFError>?
+        if let aperto = SecKeyCreateDecryptedData(trovata as! SecKey, algoritmo, chiuso as CFData, &guaio) as Data? {
+            guard let testo = String(data: aperto, encoding: .utf8) else {
                 dimenticaPassword()
                 return .assente
             }
             UserDefaults.standard.set(0, forKey: fallimenti)
             return .password(testo)
-        case errSecAuthFailed:
+        }
+        let codice = guaio.map { CFErrorGetCode($0.takeRetainedValue()) } ?? 0
+        return esito(OSStatus(truncatingIfNeeded: codice))
+    }
+
+    static func leggiNelPortachiavi(_ contesto: LAContext) -> Lettura {
+        var domanda = base
+        domanda[kSecReturnData as String] = true
+        domanda[kSecUseAuthenticationContext as String] = contesto
+        var risultato: CFTypeRef?
+        let codice = SecItemCopyMatching(domanda as CFDictionary, &risultato)
+        guard codice == errSecSuccess else { return esito(codice) }
+        guard let dati = risultato as? Data, let testo = String(data: dati, encoding: .utf8) else {
+            dimenticaPassword()
+            return .assente
+        }
+        UserDefaults.standard.set(0, forKey: fallimenti)
+        return .password(testo)
+    }
+
+    static func esito(_ codice: OSStatus) -> Lettura {
+        switch Int(codice) {
+        case Int(errSecAuthFailed), LAError.authenticationFailed.rawValue:
             let d = UserDefaults.standard
             d.set(d.integer(forKey: fallimenti) + 1, forKey: fallimenti)
             if d.integer(forKey: fallimenti) >= fallimentiMassimi { dimenticaPassword() }
             return .fallita
-        case errSecUserCanceled, errSecInteractionNotAllowed:
+        case Int(errSecUserCanceled), Int(errSecInteractionNotAllowed), LAError.userCancel.rawValue,
+             LAError.systemCancel.rawValue, LAError.appCancel.rawValue:
             return .annullata
         default:
             dimenticaPassword()
@@ -99,6 +171,8 @@ enum Portachiavi {
 
     static func dimenticaPassword() {
         SecItemDelete(base as CFDictionary)
+        SecItemDelete(chiave as CFDictionary)
+        try? FileManager.default.removeItem(at: chiusa)
         let d = UserDefaults.standard
         d.removeObject(forKey: scritta)
         d.removeObject(forKey: avvio)
@@ -106,7 +180,7 @@ enum Portachiavi {
 
     static func dimentica() {
         dimenticaPassword()
-        UserDefaults.standard.removeObject(forKey: segnalibro)
+        Privato.scrivi(segnalibro, [])
         UserDefaults.standard.set(0, forKey: fallimenti)
     }
 }

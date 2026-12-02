@@ -30,7 +30,8 @@ enum Privato {
 
     static func ripulisciLeImpostazioni() {
         let d = UserDefaults.standard
-        for chiave in d.dictionaryRepresentation().keys where chiave == Recenti.chiave || chiave.hasPrefix(NodiDelCuore.prefisso) {
+        for chiave in d.dictionaryRepresentation().keys where [Recenti.chiave, Portachiavi.segnalibro].contains(chiave)
+            || chiave.hasPrefix(NodiDelCuore.prefisso) {
             _ = leggi(chiave)
         }
     }
@@ -39,6 +40,7 @@ enum Privato {
         let d = UserDefaults.standard
         if let elenco = d.stringArray(forKey: chiave) { return elenco }
         if let testo = d.string(forKey: chiave) { return testo.isEmpty ? [] : [testo] }
+        if let dati = d.data(forKey: chiave) { return [dati.base64EncodedString()] }
         return nil
     }
 
