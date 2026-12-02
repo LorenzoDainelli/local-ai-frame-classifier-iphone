@@ -80,6 +80,10 @@ final class Cassetto: ObservableObject {
         try? ritorno?.misuraVideo(apertoIl, misura)
     }
 
+    func misureVideo(ultime: Int) -> [(apertoIl: String, misura: String)] {
+        Array((ritorno?.misureVideo() ?? []).prefix(ultime))
+    }
+
     @discardableResult
     private func fai(_ azione: (Ritorno) throws -> Void) -> Bool {
         guard let ritorno else {

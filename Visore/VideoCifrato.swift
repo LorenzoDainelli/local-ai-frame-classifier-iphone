@@ -98,11 +98,30 @@ struct MisuraVideo {
     var consegnati = 0
     var consegna: Double = 0
     var richieste = 0
+    var annullate = 0
+    var ridati = 0
+    var aperteAlFermo: [Int] = []
+    var silenzioAlFermo: [Double] = []
+    var spinte = 0
+    var riaperti = 0
 
     @MainActor static var ultima: MisuraVideo?
     @MainActor static weak var cassetto: Cassetto?
 
     static let breve = 0.1
+    static let daCopiare = 10
+
+    @MainActor static func daIncollare() -> (testo: String, quante: Int) {
+        var righe = cassetto?.misureVideo(ultime: daCopiare) ?? []
+        if let ultima, !righe.contains(where: { $0.apertoIl == ultima.apertoIl }) {
+            righe.insert((ultima.apertoIl, ultima.aParole), at: 0)
+        }
+        righe = Array(righe.prefix(daCopiare))
+        let testo = righe.enumerated()
+            .map { "Video \($0.offset + 1) (\($0.element.apertoIl)): \($0.element.misura)" }
+            .joined(separator: "\n")
+        return (testo, righe.count)
+    }
 
     var aParole: String {
         let it = Locale(identifier: "it_IT")
@@ -126,17 +145,26 @@ struct MisuraVideo {
             if let poco = avantiAlFermo.min(), let tanto = avantiAlFermo.max() {
                 frase += ", pronto davanti \(uno(poco))–\(uno(tanto)) s"
             }
+            if let poche = aperteAlFermo.min(), let tante = aperteAlFermo.max() {
+                frase += ", richieste aperte \(poche)–\(tante)"
+            }
+            if let poco = silenzioAlFermo.min(), let tanto = silenzioAlFermo.max() {
+                frase += ", ultima richiesta \(uno(poco))–\(uno(tanto)) s prima"
+            }
             pezzi.append(frase)
         }
         if brevi > 0 { pezzi.append("\(brevi) esitazioni sotto \(uno(MisuraVideo.breve)) s") }
         if salti > 0 { pezzi.append("\(salti) salti") }
         if giri > 0 { pezzi.append("\(giri) giri ricominciati") }
+        if spinte > 0 { pezzi.append("\(spinte) ripartenze forzate") }
+        if riaperti > 0 { pezzi.append("\(riaperti) volte riaperto") }
         if consegnati > 0 {
             let mega = Double(consegnati) / 1_000_000
             var frase = "consegnati \(uno(mega)) MB"
             if byteDelFile > 0 { frase += " (\(uno(Double(consegnati) / Double(byteDelFile))) volte il file)" }
             if consegna > 0 { frase += " a \(uno(mega / consegna)) MB/s" }
             frase += " in \(richieste) richieste"
+            frase += ", \(annullate) annullate, ridati \(uno(Double(ridati) / 1_000_000)) MB"
             pezzi.append(frase)
         }
         return pezzi.joined(separator: " · ")
@@ -183,6 +211,7 @@ final class Movimento: ObservableObject {
     private var fermoDal: Date?
     private var inGiro = false
     private var ultimoTempo: Double?
+    private var prima = MisuraVideo()
 
     init() {
         lettore.isMuted = true
@@ -223,6 +252,9 @@ final class Movimento: ObservableObject {
                   motivo == .toMinimizeStalls || motivo == .evaluatingBufferingRate else { return }
             fermoDal = Date()
             misura.avantiAlFermo.append(prontoDavanti())
+            let aperte = fonte?.aperte()
+            misura.aperteAlFermo.append(aperte?.quante ?? 0)
+            misura.silenzioAlFermo.append(aperte?.dallUltima ?? 0)
         default:
             chiudiFermata()
         }
@@ -236,6 +268,8 @@ final class Movimento: ObservableObject {
         if quanto < MisuraVideo.breve {
             misura.brevi += 1
             misura.avantiAlFermo.removeLast()
+            misura.aperteAlFermo.removeLast()
+            misura.silenzioAlFermo.removeLast()
         } else {
             misura.fermate.append(quanto)
         }
@@ -266,9 +300,11 @@ final class Movimento: ObservableObject {
     private func leggiLaConsegna() {
         guard let fonte else { return }
         let c = fonte.consegna()
-        misura.consegnati = c.byte
-        misura.consegna = c.secondi
-        misura.richieste = c.richieste
+        misura.consegnati = prima.consegnati + c.byte
+        misura.consegna = prima.consegna + c.secondi
+        misura.richieste = prima.richieste + c.richieste
+        misura.annullate = prima.annullate + c.annullate
+        misura.ridati = prima.ridati + c.ridati
     }
 
     private func guardaLaLuce() {
@@ -335,8 +371,10 @@ final class Movimento: ObservableObject {
                 }
                 fermo += 1
                 if fermo == 3 {
+                    self.misura.spinte += 1
                     self.lettore.playImmediately(atRate: 1)
                 } else if fermo == 8 {
+                    self.misura.riaperti += 1
                     self.rifai()
                     return
                 }
@@ -354,6 +392,8 @@ final class Movimento: ObservableObject {
                 try? VideoCifrato(pacchetto: pacchetto, posto: posto)
             }.value
             guard let self, let nuova, self.inCorso else { return }
+            self.leggiLaConsegna()
+            self.prima = self.misura
             self.fonte = nuova
             self.parti(inAnello: anello, da: dove.isNumeric ? dove : nil, andava: andava)
         }
@@ -407,6 +447,7 @@ final class Movimento: ObservableObject {
             }
         }
         misura = nuova
+        prima = MisuraVideo()
         MisuraVideo.ultima = misura
         partito = false
         fermoDal = nil

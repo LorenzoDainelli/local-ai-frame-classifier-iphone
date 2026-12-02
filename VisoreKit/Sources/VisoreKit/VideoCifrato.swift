@@ -32,11 +32,30 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
     private var consegnato = 0
     private var occupato: Double = 0
     private var richieste = 0
+    private var annullate = 0
+    private var ridato = 0
+    private var giaDati = IndexSet()
+    private var ultimaRichiesta: CFAbsoluteTime?
 
     func consegnati() -> Int { coda.sync { consegnato } }
 
-    public func consegna() -> (byte: Int, secondi: Double, richieste: Int) {
-        coda.sync { (consegnato, occupato, richieste) }
+    public struct Consegna: Equatable, Sendable {
+        public let byte: Int
+        public let secondi: Double
+        public let richieste: Int
+        public let annullate: Int
+        public let ridati: Int
+    }
+
+    public func consegna() -> Consegna {
+        coda.sync { Consegna(byte: consegnato, secondi: occupato, richieste: richieste, annullate: annullate, ridati: ridato) }
+    }
+
+    public func aperte() -> (quante: Int, dallUltima: Double?) {
+        coda.sync {
+            let vive = attese.filter { !$0.isCancelled && !$0.isFinished }.count
+            return (vive, ultimaRichiesta.map { CFAbsoluteTimeGetCurrent() - $0 })
+        }
     }
 
     public func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
@@ -52,6 +71,7 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
         }
         attese.append(richiesta)
         richieste += 1
+        ultimaRichiesta = CFAbsoluteTimeGetCurrent()
         if !alLavoro {
             alLavoro = true
             coda.async { [weak self] in self?.unPasso() }
@@ -61,6 +81,7 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
 
     public func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         didCancel richiesta: AVAssetResourceLoadingRequest) {
+        annullate += 1
         attese.removeAll { $0 === richiesta }
     }
 
@@ -97,6 +118,9 @@ public final class VideoCifrato: NSObject, AVAssetResourceLoaderDelegate {
                 } else {
                     dati.respond(with: pezzo)
                     consegnato += pezzo.count
+                    let tratto = dove..<(dove + pezzo.count)
+                    ridato += giaDati.intersection(IndexSet(integersIn: tratto)).count
+                    giaDati.insert(integersIn: tratto)
                 }
             } catch {
                 attese.remove(at: turno)

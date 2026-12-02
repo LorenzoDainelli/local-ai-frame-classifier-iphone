@@ -128,6 +128,11 @@ final class VideoCifratoTests: XCTestCase {
         let durata = Double(VideoCifratoTests.secondi)
         let m = await suona(fonte, per: durata + 8)
         print("VIDEO avvio \(m.avvio ?? -1) fermate \(m.fermate) fotogrammi \(m.fotogrammi) fine \(m.fine ?? -1) mega \(dimensione / 1_000_000) primo secondo \(m.consegnatiAlPrimoSecondo / 1_000_000)")
+        let c = fonte.consegna()
+        print("CONSEGNA byte \(c.byte) ridati \(c.ridati) richieste \(c.richieste) annullate \(c.annullate)")
+        XCTAssertLessThanOrEqual(c.byte - c.ridati, dimensione)
+        XCTAssertGreaterThan(c.byte - c.ridati, dimensione * 9 / 10)
+        XCTAssertNotNil(fonte.aperte().dallUltima)
         XCTAssertNotNil(m.avvio)
         XCTAssertLessThan(m.avvio ?? 99, 1.5)
         XCTAssertEqual(m.fermate, 0)
@@ -147,11 +152,14 @@ final class VideoCifratoTests: XCTestCase {
     }
 
     func testDueVolteDiFilaLoStessoVideoSuonaDiNuovo() async throws {
-        let (fonte, _) = try await fonte()
+        let (fonte, dimensione) = try await fonte()
         let durata = Double(VideoCifratoTests.secondi)
         let primo = await suona(fonte, per: durata + 8)
         let secondo = await suona(fonte, per: durata + 8)
         print("ANCORA avvio \(secondo.avvio ?? -1) fermate \(secondo.fermate) fine \(secondo.fine ?? -1)")
+        let c = fonte.consegna()
+        XCTAssertGreaterThan(c.ridati, 0)
+        XCTAssertLessThanOrEqual(c.byte - c.ridati, dimensione)
         XCTAssertNotNil(primo.fine)
         XCTAssertLessThan(secondo.avvio ?? 99, 1.5)
         XCTAssertEqual(secondo.fermate, 0)

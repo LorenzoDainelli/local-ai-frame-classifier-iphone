@@ -1140,6 +1140,7 @@ struct ImpostazioniVista: View {
     @StateObject private var avvisi = Annunci()
     @State private var quanti = 0
     @State private var tremaVetro = 0
+    @State private var copiate = 0
     @State private var apparso = false
     @State private var compatta = false
 
@@ -1170,6 +1171,7 @@ struct ImpostazioniVista: View {
         .sensoryFeedback(.selection, trigger: vetro)
         .sensoryFeedback(.selection, trigger: proporzioni)
         .sensoryFeedback(.warning, trigger: tremaVetro)
+        .sensoryFeedback(.success, trigger: copiate)
         .task {
             if quali.argomento == nil { quanti = (try? pacchetto.archivio.quanti()) ?? 0 }
             apparso = true
@@ -1283,8 +1285,19 @@ struct ImpostazioniVista: View {
                                 .compactMap { $0 }.joined(separator: " · "),
                              freccia: false)
             Separa(rientro: 60)
-            RigaImpostazione(simbolo: "film", titolo: "Ultimo video aperto",
-                             sotto: MisuraVideo.ultima?.aParole ?? "Ancora nessuno", freccia: false)
+            Button {
+                let (testo, quante) = MisuraVideo.daIncollare()
+                guard quante > 0 else { return }
+                UIPasteboard.general.string = testo
+                copiate += 1
+                avvisi.di(quante == 1 ? "Copiata la misura" : "Copiate le ultime \(quante) misure", simbolo: "doc.on.doc")
+            } label: {
+                RigaImpostazione(simbolo: "film", titolo: "Ultimo video aperto",
+                                 sotto: MisuraVideo.ultima?.aParole ?? "Ancora nessuno",
+                                 valore: MisuraVideo.ultima == nil ? nil : "Copia", tintaValore: Tinta.accento,
+                                 freccia: false)
+            }
+            .buttonStyle(Premibile())
             Separa(rientro: 60)
             vai(.licenze)
         }
