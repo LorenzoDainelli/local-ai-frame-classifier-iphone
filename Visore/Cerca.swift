@@ -5,21 +5,21 @@ enum Recenti {
     static let chiave = "visore.recenti"
     static let quante = 10
 
-    static func tutte() -> [String] { UserDefaults.standard.stringArray(forKey: chiave) ?? [] }
+    static func tutte() -> [String] { Privato.leggi(chiave) }
 
     static func aggiungi(_ testo: String) {
         let pulito = testo.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pulito.isEmpty else { return }
         var elenco = tutte().filter { $0.caseInsensitiveCompare(pulito) != .orderedSame }
         elenco.insert(pulito, at: 0)
-        UserDefaults.standard.set(Array(elenco.prefix(quante)), forKey: chiave)
+        Privato.scrivi(chiave, Array(elenco.prefix(quante)))
     }
 
     static func togli(_ testo: String) {
-        UserDefaults.standard.set(tutte().filter { $0 != testo }, forKey: chiave)
+        Privato.scrivi(chiave, tutte().filter { $0 != testo })
     }
 
-    static func dimentica() { UserDefaults.standard.removeObject(forKey: chiave) }
+    static func dimentica() { Privato.scrivi(chiave, []) }
 }
 
 enum Frase {

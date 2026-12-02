@@ -1,6 +1,7 @@
 import ImageIO
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import VisoreKit
 
 final class Miniature {
@@ -1288,7 +1289,10 @@ struct ImpostazioniVista: View {
             Button {
                 let (testo, quante) = MisuraVideo.daIncollare()
                 guard quante > 0 else { return }
-                UIPasteboard.general.string = testo
+                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: testo]], options: [
+                    .localOnly: true,
+                    .expirationDate: Date().addingTimeInterval(MisuraVideo.negliAppunti),
+                ])
                 copiate += 1
                 avvisi.di(quante == 1 ? "Copiata la misura" : "Copiate le ultime \(quante) misure", simbolo: "doc.on.doc")
             } label: {

@@ -110,6 +110,7 @@ struct MisuraVideo {
 
     static let breve = 0.1
     static let daCopiare = 10
+    static let negliAppunti: TimeInterval = 10 * 60
 
     @MainActor static func daIncollare() -> (testo: String, quante: Int) {
         var righe = cassetto?.misureVideo(ultime: daCopiare) ?? []

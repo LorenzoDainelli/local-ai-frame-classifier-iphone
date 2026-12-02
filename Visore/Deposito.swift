@@ -8,6 +8,10 @@ enum Deposito {
     static var interna: URL { documenti.appendingPathComponent("Pacchetto", isDirectory: true) }
 
     static var arrivo: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Pacchetto.in-arrivo", isDirectory: true)
+    }
+
+    static var arrivoDiPrima: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Pacchetto.in-arrivo", isDirectory: true)
     }

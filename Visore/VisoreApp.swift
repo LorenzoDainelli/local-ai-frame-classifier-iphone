@@ -114,6 +114,8 @@ final class StatoVisore: ObservableObject {
             try? FileManager.default.removeItem(at: file)
         }
         Deposito.scarta(Deposito.arrivo)
+        Deposito.scarta(Deposito.arrivoDiPrima)
+        Privato.ripulisciLeImpostazioni()
     }
 
     func apri(sorgente: URL?, password: String, scritta: Bool) {

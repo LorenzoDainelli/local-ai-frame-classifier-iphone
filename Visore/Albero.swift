@@ -85,12 +85,12 @@ struct Albero: View {
     @State private var radici: [Nodo] = []
     @State private var preferiti: [Nodo] = []
     @State private var compatta = false
-    @AppStorage private var colCuore: String
+    @State private var colCuore: String
 
     init(pacchetto: Pacchetto, cima: Int) {
         self.pacchetto = pacchetto
         self.cima = cima
-        self._colCuore = AppStorage(wrappedValue: "", NodiColCuore.chiave(archivio: pacchetto.carta.archivio))
+        self._colCuore = State(initialValue: NodiDelCuore.leggi(archivio: pacchetto.carta.archivio))
     }
 
     var body: some View {
@@ -129,6 +129,7 @@ struct Albero: View {
         .senzaBarraDiSistema()
         .onAppear {
             if radici.isEmpty { radici = (try? pacchetto.archivio.nodi(figliDi: nil)) ?? [] }
+            colCuore = NodiDelCuore.leggi(archivio: pacchetto.carta.archivio)
             leggiPreferiti()
         }
         .onChange(of: colCuore) { _, _ in leggiPreferiti() }
@@ -160,12 +161,12 @@ struct NodoVista: View {
     @State private var luogo: Int64?
     @State private var riassunto: Riassunto?
     @State private var copertine: [Scatto] = []
-    @AppStorage private var colCuore: String
+    @State private var colCuore: String
 
     init(pacchetto: Pacchetto, nodo: Nodo) {
         self.pacchetto = pacchetto
         self.nodo = nodo
-        self._colCuore = AppStorage(wrappedValue: "", NodiColCuore.chiave(archivio: pacchetto.carta.archivio))
+        self._colCuore = State(initialValue: NodiDelCuore.leggi(archivio: pacchetto.carta.archivio))
     }
 
     var body: some View {
@@ -209,7 +210,9 @@ struct NodoVista: View {
     private var cuore: some View {
         let acceso = NodiColCuore.ha(colCuore, nodo.id)
         return Button {
-            withAnimation(Moto.molla) { colCuore = NodiColCuore.cambia(colCuore, nodo.id) }
+            let nuovo = NodiColCuore.cambia(NodiDelCuore.leggi(archivio: pacchetto.carta.archivio), nodo.id)
+            NodiDelCuore.scrivi(nuovo, archivio: pacchetto.carta.archivio)
+            withAnimation(Moto.molla) { colCuore = nuovo }
         } label: {
             Image(systemName: acceso ? "heart.fill" : "heart")
                 .font(.system(size: 15, weight: .semibold))
