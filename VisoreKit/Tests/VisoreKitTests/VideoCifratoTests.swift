@@ -76,6 +76,7 @@ final class VideoCifratoTests: XCTestCase {
         var fotogrammi = 0
         var fine: Double?
         var consegnatiAlPrimoSecondo = 0
+        var consegnatiAMezzo = 0
     }
 
     @MainActor
@@ -105,6 +106,9 @@ final class VideoCifratoTests: XCTestCase {
             let t = uscita.itemTime(forHostTime: CACurrentMediaTime())
             if uscita.hasNewPixelBuffer(forItemTime: t), uscita.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) != nil {
                 misura.fotogrammi += 1
+            }
+            if misura.consegnatiAMezzo == 0, Date().timeIntervalSince(partenza) > 0.5 {
+                misura.consegnatiAMezzo = fonte.consegnati()
             }
             if misura.consegnatiAlPrimoSecondo == 0, Date().timeIntervalSince(partenza) > 1 {
                 misura.consegnatiAlPrimoSecondo = fonte.consegnati()
@@ -164,5 +168,34 @@ final class VideoCifratoTests: XCTestCase {
         XCTAssertLessThan(secondo.avvio ?? 99, 1.5)
         XCTAssertEqual(secondo.fermate, 0)
         XCTAssertNotNil(secondo.fine)
+    }
+
+    func testDosatoSuonaSenzaFermarsiESenzaCorrereTroppoAvanti() async throws {
+        let (fonte, dimensione) = try await fonte()
+        let durata = Double(VideoCifratoTests.secondi)
+        let ritmo = Double(dimensione) / durata
+        fonte.dosa(byteAlSecondo: ritmo)
+        let m = await suona(fonte, per: durata + 8)
+        let c = fonte.consegna()
+        print("DOSATO avvio \(m.avvio ?? -1) fermate \(m.fermate) fine \(m.fine ?? -1) mezzo \(m.consegnatiAMezzo) annullate \(c.annullate) ridati \(c.ridati)")
+        let tetto = VideoCifrato.capienza(ritmo: ritmo) + ritmo * VideoCifrato.volte * 0.6 + 1024 * 1024
+        XCTAssertLessThanOrEqual(Double(m.consegnatiAMezzo), tetto)
+        XCTAssertLessThanOrEqual(c.byte - c.ridati, dimensione)
+        XCTAssertGreaterThan(c.byte - c.ridati, dimensione * 9 / 10)
+        XCTAssertLessThan(m.avvio ?? 99, 1.5)
+        XCTAssertEqual(m.fermate, 0)
+        XCTAssertNotNil(m.fine)
+        XCTAssertLessThan(m.fine ?? 99, durata + 2)
+    }
+
+    func testLaDoseRispettaVelocitaEAnticipo() {
+        let ritmo = 10_000_000.0
+        let pieno = VideoCifrato.capienza(ritmo: ritmo)
+        XCTAssertEqual(pieno, 10_000_000)
+        XCTAssertEqual(VideoCifrato.attesa(ritmo: ritmo, gettoni: pieno, dati: 0, tempo: 0, quanti: 1_000_000), 0)
+        XCTAssertEqual(VideoCifrato.attesa(ritmo: ritmo, gettoni: 0, dati: 0, tempo: 0, quanti: 1_000_000), 1_000_000 / (ritmo * VideoCifrato.volte), accuracy: 1e-9)
+        XCTAssertEqual(VideoCifrato.attesa(ritmo: ritmo, gettoni: pieno, dati: 80_000_000, tempo: 0, quanti: 1_000_000), 1_000_000 / (2 * ritmo), accuracy: 1e-9)
+        XCTAssertEqual(VideoCifrato.attesa(ritmo: ritmo, gettoni: pieno, dati: 99_000_000, tempo: 1, quanti: 1_000_000), 0)
+        XCTAssertEqual(VideoCifrato.attesa(ritmo: 100_000, gettoni: VideoCifrato.capienza(ritmo: 100_000), dati: 0, tempo: 0, quanti: 1_048_576), 0)
     }
 }

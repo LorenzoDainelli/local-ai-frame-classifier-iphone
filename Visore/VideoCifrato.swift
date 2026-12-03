@@ -104,6 +104,10 @@ struct MisuraVideo {
     var silenzioAlFermo: [Double] = []
     var spinte = 0
     var riaperti = 0
+    var dopoAnnullo: [Double] = []
+    var fineFile = 0
+    var limitate = 0
+    var chiesti = 0
 
     @MainActor static var ultima: MisuraVideo?
     @MainActor static weak var cassetto: Cassetto?
@@ -167,6 +171,18 @@ struct MisuraVideo {
             frase += " in \(richieste) richieste"
             frase += ", \(annullate) annullate, ridati \(uno(Double(ridati) / 1_000_000)) MB"
             pezzi.append(frase)
+        }
+        if fineFile + limitate > 0 {
+            var frase = "richieste fino alla fine del file \(fineFile)"
+            if limitate > 0 {
+                frase += ", le altre \(limitate) di \(uno(Double(chiesti) / Double(limitate) / 1_000_000)) MB in media"
+            }
+            pezzi.append(frase)
+        }
+        if !dopoAnnullo.isEmpty {
+            let ordinati = dopoAnnullo.sorted()
+            let mezzo = ordinati[ordinati.count / 2]
+            pezzi.append("dopo un annullo la richiesta nuova arriva in \(uno(mezzo)) s di solito, al massimo \(uno(ordinati.last ?? 0)) s")
         }
         return pezzi.joined(separator: " · ")
     }
@@ -306,6 +322,10 @@ final class Movimento: ObservableObject {
         misura.richieste = prima.richieste + c.richieste
         misura.annullate = prima.annullate + c.annullate
         misura.ridati = prima.ridati + c.ridati
+        misura.dopoAnnullo = prima.dopoAnnullo + c.dopoAnnullo
+        misura.fineFile = prima.fineFile + c.fineFile
+        misura.limitate = prima.limitate + c.limitate
+        misura.chiesti = prima.chiesti + c.chiesti
     }
 
     private func guardaLaLuce() {
@@ -393,6 +413,9 @@ final class Movimento: ObservableObject {
                 try? VideoCifrato(pacchetto: pacchetto, posto: posto)
             }.value
             guard let self, let nuova, self.inCorso else { return }
+            if self.misura.durata > 0 {
+                nuova.dosa(byteAlSecondo: Double(nuova.lettore.dimensione) / self.misura.durata)
+            }
             self.leggiLaConsegna()
             self.prima = self.misura
             self.fonte = nuova
@@ -433,6 +456,7 @@ final class Movimento: ObservableObject {
         var nuova = MisuraVideo(hdr: hdr.map { !$0.isEmpty })
         nuova.durata = d.seconds
         nuova.byteDelFile = fonte.lettore.dimensione
+        fonte.dosa(byteAlSecondo: Double(fonte.lettore.dimensione) / d.seconds)
         if let traccia = try? await fonte.asset.loadTracks(withMediaType: .video).first {
             if let (lato, ritmo, dati, formati) = try? await traccia.load(.naturalSize, .nominalFrameRate,
                                                                          .estimatedDataRate, .formatDescriptions) {
