@@ -37,6 +37,12 @@ jobs:
           ultimo=$(ls -d /Applications/Xcode_26*.app | grep -vi -e beta -e rc | sort -V | tail -1)
           sudo xcode-select -s "$ultimo"
           xcodebuild -version
+      - name: Accendi il simulatore
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; v=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]; print(v[0]['udid'])")
+          echo "Simulatore $id"
+          echo "SIMULATORE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
       - name: Pacchetto di prova
         run: |
           python3 -m venv /tmp/py
@@ -46,15 +52,23 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
+      - name: Costruisci per le prove
+        run: |
+          xcodebuild build-for-testing -project Visore.xcodeproj -scheme Visore -configuration Release \
+            -destination "id=$SIMULATORE" CODE_SIGNING_ALLOWED=NO 2>&1 | tee costruzione.log | grep -E "error:|BUILD" || true
+          grep -q "TEST BUILD SUCCEEDED" costruzione.log
+      - name: Aspetta che il simulatore abbia finito di accendersi
+        run: |
+          inizio=$(date +%s)
+          xcrun simctl bootstatus "$SIMULATORE" -b
+          echo "Pronto dopo $(( $(date +%s) - inizio )) secondi di attesa"
       - name: Prove sul simulatore
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; v=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]; print(v[0]['udid'])")
-          echo "Simulatore $id"
           scelte=$(python3 strumenti/le_mie_prove.py solo VisoreProve VisoreProve "${{ matrix.pezzo }}/${{ needs.spazio.outputs.quanti }}")
           echo "$scelte"
-          xcodebuild test -project Visore.xcodeproj -scheme Visore -configuration Release -destination "id=$id" \
-            $scelte -resultBundlePath prove.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee prove.log | grep -E "error|failed|passed|Test Case|XCTAssert|crash|Fatal" || true
-          grep -q "TEST SUCCEEDED" prove.log
+          xcodebuild test-without-building -project Visore.xcodeproj -scheme Visore -configuration Release -destination "id=$SIMULATORE" \
+            $scelte -resultBundlePath prove.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee prove.log | grep --line-buffered -E "error|failed|passed|Test Case|XCTAssert|crash|Fatal" || true
+          grep -q "TEST EXECUTE SUCCEEDED\|TEST SUCCEEDED" prove.log
       - name: Schermate
         if: always()
         run: |

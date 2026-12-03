@@ -128,7 +128,7 @@ final class GrigliaProve: XCTestCase {
         sleep(2)
         scatta("7-foto-aperta")
         let indietro = app.buttons["Indietro"].firstMatch
-        if indietro.waitForExistence(timeout: 5) { indietro.tap() }
+        if indietro.waitForExistence(timeout: 15) { indietro.tap() }
         sleep(2)
         scatta("8-foto-chiusa")
         XCTAssertTrue(griglia.exists)
@@ -153,7 +153,7 @@ final class GrigliaProve: XCTestCase {
         fotoAlCentro(griglia).tap()
         sleep(2)
         let mostra = app.buttons["mostra-nella-galleria"].firstMatch
-        XCTAssertTrue(mostra.waitForExistence(timeout: 5), "aperta da un nodo manca «Mostra nella galleria»")
+        XCTAssertTrue(mostra.waitForExistence(timeout: 15), "aperta da un nodo manca «Mostra nella galleria»")
         mostra.tap()
         sleep(3)
         scatta("12-mostrata-nella-galleria")
@@ -178,7 +178,7 @@ final class GrigliaProve: XCTestCase {
         indietro.tap()
         sleep(2)
         scatta("11-tornato-ai-nodi")
-        XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 15),
                       "il tasto indietro del nodo non torna all'elenco dei nodi")
         XCTAssertFalse(app.buttons["Indietro"].firstMatch.exists, "dopo indietro si è ancora dentro il nodo")
         app.buttons.matching(identifier: "nodo").firstMatch.tap()
@@ -189,10 +189,10 @@ final class GrigliaProve: XCTestCase {
         sleep(1)
         scatta("11b-nodo-scorso")
         let ancora = app.buttons["Indietro"].firstMatch
-        XCTAssertTrue(ancora.waitForExistence(timeout: 5), "scorrendo il tasto indietro deve restare")
+        XCTAssertTrue(ancora.waitForExistence(timeout: 15), "scorrendo il tasto indietro deve restare")
         ancora.tap()
         sleep(2)
-        XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons.matching(identifier: "nodo").firstMatch.waitForExistence(timeout: 15),
                       "anche dopo aver scorso indietro torna all'elenco dei nodi")
     }
 
@@ -213,7 +213,7 @@ final class GrigliaProve: XCTestCase {
         scatta("12-cuore-acceso")
         app.buttons["Indietro"].firstMatch.tap()
         sleep(2)
-        XCTAssertTrue(app.staticTexts["COL CUORE"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["COL CUORE"].waitForExistence(timeout: 15),
                       "il nodo col cuore non compare in cima ai Nodi")
         scatta("13-nodi-col-cuore")
         app.buttons.matching(identifier: "nodo").firstMatch.tap()
@@ -253,7 +253,7 @@ final class GrigliaProve: XCTestCase {
         XCTAssertGreaterThanOrEqual(scegli.frame.height, 44, "Scegli si prende in meno di 44 punti")
         scegli.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 3)).tap()
         sleep(1)
-        XCTAssertTrue(app.buttons["Annulla"].firstMatch.waitForExistence(timeout: 3), "appena sopra Scegli il tocco non vale")
+        XCTAssertTrue(app.buttons["Annulla"].firstMatch.waitForExistence(timeout: 15), "appena sopra Scegli il tocco non vale")
         app.buttons["Annulla"].firstMatch.tap()
     }
 
@@ -289,7 +289,7 @@ final class GrigliaProve: XCTestCase {
         app.buttons["Scegli"].firstMatch.tap()
         sleep(2)
         let cuore = app.buttons.matching(NSPredicate(format: "label == 'Metti il cuore' OR label == 'Togli il cuore'")).firstMatch
-        XCTAssertTrue(cuore.waitForExistence(timeout: 5), "scegliendo manca la barra in basso")
+        XCTAssertTrue(cuore.waitForExistence(timeout: 15), "scegliendo manca la barra in basso")
         let alto = cuore.frame.minY - 5
         let spazio = CGFloat(Double(griglia.value as? String ?? "") ?? -1)
         let sotto = app.frame.maxY - alto
@@ -318,7 +318,7 @@ final class GrigliaProve: XCTestCase {
         entra.tap()
         sleep(1)
         scatta("14b-a-caso-dentro")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tutto '")).firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tutto '")).firstMatch.waitForExistence(timeout: 15),
                       "dentro un nodo manca «Tutto questo nodo»")
         let su = app.buttons["Torna a Nodi"].firstMatch
         XCTAssertTrue(su.exists, "dentro un nodo manca la strada per tornare")
@@ -336,19 +336,19 @@ final class GrigliaProve: XCTestCase {
         sleep(2)
         scatta("15a-impostazioni")
         let blocco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Blocco'")).firstMatch
-        XCTAssertTrue(blocco.waitForExistence(timeout: 5), "in Impostazioni manca la riga Blocco")
+        XCTAssertTrue(blocco.waitForExistence(timeout: 15), "in Impostazioni manca la riga Blocco")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Vetro liquido'")).firstMatch
-                        .waitForExistence(timeout: 5),
+                        .waitForExistence(timeout: 15),
                       "in Impostazioni manca l'interruttore del vetro")
         blocco.tap()
         sleep(2)
         scatta("15b-impostazioni-blocco")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Al rientro chiede Face ID'")).firstMatch
-                        .waitForExistence(timeout: 5),
+                        .waitForExistence(timeout: 15),
                       "la pagina Blocco non si apre")
         app.buttons["Indietro"].firstMatch.tap()
         sleep(2)
-        XCTAssertTrue(blocco.waitForExistence(timeout: 5), "Indietro non torna a Impostazioni")
+        XCTAssertTrue(blocco.waitForExistence(timeout: 15), "Indietro non torna a Impostazioni")
         app.buttons["Indietro"].firstMatch.tap()
         sleep(2)
         XCTAssertTrue(app.buttons["Scatti"].firstMatch.isSelected, "Indietro non torna a Scatti")
@@ -376,7 +376,7 @@ final class GrigliaProve: XCTestCase {
         fotoAlCentro(griglia).tap()
         sleep(1)
         scatta("10-scelta")
-        XCTAssertTrue(app.staticTexts["1 scelta"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 scelta"].firstMatch.waitForExistence(timeout: 15))
         app.buttons["Annulla"].firstMatch.tap()
         sleep(1)
         griglia.swipeDown()
