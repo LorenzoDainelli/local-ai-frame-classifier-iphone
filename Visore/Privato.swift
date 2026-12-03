@@ -5,7 +5,7 @@ enum Privato {
     private static let lucchetto = NSLock()
     private static var tutto: [String: [String]]?
 
-    static var file: URL { Deposito.cartellaRitorno.appendingPathComponent("privato.json") }
+    static var file: URL { Deposito.cartellaNascosta.appendingPathComponent("privato.json") }
 
     static func leggi(_ chiave: String) -> [String] {
         lucchetto.lock()

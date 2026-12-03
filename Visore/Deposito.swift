@@ -18,6 +18,30 @@ enum Deposito {
 
     static var cartellaRitorno: URL { documenti.appendingPathComponent("Ritorno", isDirectory: true) }
 
+    static let fileNascosti = ["privato.json", "forziere.bin"]
+
+    static var cartellaNascosta: URL {
+        let fm = FileManager.default
+        let cartella = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Privato", isDirectory: true)
+        if !fm.fileExists(atPath: cartella.path) {
+            try? fm.createDirectory(at: cartella, withIntermediateDirectories: true,
+                                    attributes: [.protectionKey: FileProtectionType.complete])
+        }
+        fuoriDalBackup(cartella)
+        for nome in fileNascosti {
+            let vecchio = cartellaRitorno.appendingPathComponent(nome)
+            guard fm.fileExists(atPath: vecchio.path) else { continue }
+            let nuovo = cartella.appendingPathComponent(nome)
+            if fm.fileExists(atPath: nuovo.path) {
+                try? fm.removeItem(at: vecchio)
+            } else {
+                try? fm.moveItem(at: vecchio, to: nuovo)
+            }
+        }
+        return cartella
+    }
+
     static func ritorno(prova: Bool) -> URL {
         prepara()
         return cartellaRitorno.appendingPathComponent(prova ? "prova.db" : "ritorno.db")

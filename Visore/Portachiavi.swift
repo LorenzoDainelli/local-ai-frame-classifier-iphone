@@ -14,7 +14,7 @@ enum Portachiavi {
     static let conto = "password"
     static let etichetta = Data("visore.forziere.chiave".utf8)
     static let algoritmo = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
-    static var chiusa: URL { Deposito.cartellaRitorno.appendingPathComponent("forziere.bin") }
+    static var chiusa: URL { Deposito.cartellaNascosta.appendingPathComponent("forziere.bin") }
     static let segnalibro = "visore.cartella"
     static let scritta = "visore.password.scritta"
     static let avvio = "visore.password.avvio"
@@ -23,7 +23,12 @@ enum Portachiavi {
     static let fallimentiMassimi = 5
 
     static var avvioDelTelefono: Date {
-        Date(timeIntervalSinceNow: -ProcessInfo.processInfo.systemUptime)
+        var tempo = timeval()
+        var misura = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &tempo, &misura, nil, 0) == 0, tempo.tv_sec > 0 else {
+            return Date(timeIntervalSinceNow: -ProcessInfo.processInfo.systemUptime)
+        }
+        return Date(timeIntervalSince1970: TimeInterval(tempo.tv_sec) + TimeInterval(tempo.tv_usec) / 1_000_000)
     }
 
     static func salva(password: String, cartella: URL?) {
