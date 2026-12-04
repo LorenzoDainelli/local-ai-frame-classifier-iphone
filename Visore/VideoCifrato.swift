@@ -92,6 +92,7 @@ struct MisuraVideo {
     var luceMassima: Double = 0
     var fermate: [Double] = []
     var avantiAlFermo: [Double] = []
+    var doveAlFermo: [Double] = []
     var brevi = 0
     var salti = 0
     var giri = 0
@@ -114,6 +115,7 @@ struct MisuraVideo {
 
     static let breve = 0.1
     static let daCopiare = 10
+    static let posti = 12
     static let negliAppunti: TimeInterval = 10 * 60
 
     @MainActor static func daIncollare() -> (testo: String, quante: Int) {
@@ -147,6 +149,9 @@ struct MisuraVideo {
             let totale = fermate.reduce(0, +)
             var frase = fermate.count == 1 ? "1 fermata, \(uno(totale)) s" : "\(fermate.count) fermate, \(uno(totale)) s"
             frase += ", la più lunga \(uno(fermate.max() ?? 0)) s"
+            if !doveAlFermo.isEmpty {
+                frase += ", al secondo " + doveAlFermo.prefix(MisuraVideo.posti).map(uno).joined(separator: " · ")
+            }
             if let poco = avantiAlFermo.min(), let tanto = avantiAlFermo.max() {
                 frase += ", pronto davanti \(uno(poco))–\(uno(tanto)) s"
             }
@@ -214,6 +219,10 @@ final class Movimento: ObservableObject {
     let lettore = AVQueuePlayer()
     private var fonte: VideoCifrato?
     private var fineGiro: NSObjectProtocol?
+    private var anello: AVPlayerLooper?
+    private var giriDellAnello: NSKeyValueObservation?
+    private var giriVisti = 0
+    private var primoElemento: NSKeyValueObservation?
     private var orologio: Any?
     private var stato: NSKeyValueObservation?
     private var attesa: NSKeyValueObservation?
@@ -269,6 +278,8 @@ final class Movimento: ObservableObject {
                   motivo == .toMinimizeStalls || motivo == .evaluatingBufferingRate else { return }
             fermoDal = Date()
             misura.avantiAlFermo.append(prontoDavanti())
+            let ora = lettore.currentTime()
+            misura.doveAlFermo.append(ora.isNumeric ? ora.seconds : 0)
             let aperte = fonte?.aperte()
             misura.aperteAlFermo.append(aperte?.quante ?? 0)
             misura.silenzioAlFermo.append(aperte?.dallUltima ?? 0)
@@ -285,6 +296,7 @@ final class Movimento: ObservableObject {
         if quanto < MisuraVideo.breve {
             misura.brevi += 1
             misura.avantiAlFermo.removeLast()
+            misura.doveAlFermo.removeLast()
             misura.aperteAlFermo.removeLast()
             misura.silenzioAlFermo.removeLast()
         } else {
@@ -493,35 +505,67 @@ final class Movimento: ObservableObject {
     private func parti(inAnello: Bool, da: CMTime? = nil, andava: Bool = true) {
         guard let fonte else { return }
         ferma()
-        let elemento = AVPlayerItem(asset: fonte.asset)
-        elemento.preferredForwardBufferDuration = 4
-        fineGiro = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime, object: elemento, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.inLoop {
-                    self.inGiro = true
-                    self.misura.giri += 1
-                    self.ultimoTempo = nil
-                    self.lettore.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] fatto in
-                        guard fatto else { return }
-                        DispatchQueue.main.async {
-                            MainActor.assumeIsolated {
-                                guard let self, self.inLoop else { return }
-                                self.lettore.play()
-                            }
-                        }
-                    }
-                } else {
+        let modello = AVPlayerItem(asset: fonte.asset)
+        modello.preferredForwardBufferDuration = Movimento.bufferDavanti
+        inLoop = inAnello
+        inCorso = true
+        if inAnello {
+            lettore.actionAtItemEnd = .advance
+            let giro = AVPlayerLooper(player: lettore, templateItem: modello)
+            anello = giro
+            giriVisti = 0
+            giriDellAnello = giro.observe(\.loopCount, options: [.new]) { [weak self] giro, _ in
+                let quanti = giro.loopCount
+                let quale = ObjectIdentifier(giro)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.unGiroFatto(quale, quanti) }
+                }
+            }
+        } else {
+            lettore.actionAtItemEnd = .pause
+            fineGiro = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime, object: modello, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
                     self.inCorso = false
                     self.vuoleAndare = false
                     Suono.basta(self)
                 }
             }
+            lettore.insert(modello, after: nil)
         }
-        lettore.insert(elemento, after: nil)
-        inLoop = inAnello
-        inCorso = true
+        tieniCorto()
+        primoElemento = lettore.observe(\.currentItem, options: [.initial, .new]) { [weak self] lettore, _ in
+            guard let quale = lettore.currentItem.map(ObjectIdentifier.init) else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.primoElemento != nil, self.qui(quale),
+                          let elemento = self.lettore.currentItem else { return }
+                    self.primoElemento = nil
+                    self.aspettaIlPrimo(elemento, da: da, andava: andava)
+                }
+            }
+        }
+    }
+
+    static let bufferDavanti: TimeInterval = 4
+
+    private func tieniCorto() {
+        for elemento in lettore.items() where elemento.preferredForwardBufferDuration != Movimento.bufferDavanti {
+            elemento.preferredForwardBufferDuration = Movimento.bufferDavanti
+        }
+    }
+
+    private func unGiroFatto(_ giro: ObjectIdentifier, _ quanti: Int) {
+        guard anello.map(ObjectIdentifier.init) == giro, quanti > giriVisti else { return }
+        misura.giri += quanti - giriVisti
+        giriVisti = quanti
+        ultimoTempo = nil
+        tieniCorto()
+        MisuraVideo.ultima = misura
+    }
+
+    private func aspettaIlPrimo(_ elemento: AVPlayerItem, da: CMTime?, andava: Bool) {
         let quale = ObjectIdentifier(elemento)
         attesa = elemento.observe(\.status, options: [.initial, .new]) { [weak self] elemento, _ in
             let stato = elemento.status
@@ -572,9 +616,13 @@ final class Movimento: ObservableObject {
     func ferma() {
         if inCorso { mettiNelRegistro() }
         attesa = nil
+        primoElemento = nil
         lettore.pause()
         if let fineGiro { NotificationCenter.default.removeObserver(fineGiro) }
         fineGiro = nil
+        giriDellAnello = nil
+        anello?.disableLooping()
+        anello = nil
         lettore.removeAllItems()
         meta = nil
         ripartire = false
