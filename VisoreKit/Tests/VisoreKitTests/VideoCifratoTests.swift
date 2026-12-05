@@ -127,6 +127,42 @@ final class VideoCifratoTests: XCTestCase {
         return (VideoCifrato(lettore: lettore), dimensione)
     }
 
+    func testLaCopiaProvvisoriaEUgualeAlVideoESiCancella() async throws {
+        let (url, dimensione) = try await videoCifrato()
+        let lettore = try LettoreCifrato(chiave: chiave(), url: url, posto: VideoCifratoTests.posto)
+        let cartella = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: cartella) }
+        var copia: VideoInChiaro? = try VideoInChiaro(lettore: lettore, cartella: cartella)
+        let file = try XCTUnwrap(copia?.url)
+        XCTAssertEqual(copia?.dimensione, dimensione)
+        XCTAssertEqual(file.pathExtension, "mov")
+        XCTAssertEqual(try Data(contentsOf: file), try lettore.leggi(da: 0, quanti: dimensione))
+        let durata = try await XCTUnwrap(copia).asset.load(.duration)
+        XCTAssertEqual(durata.seconds, Double(VideoCifratoTests.secondi), accuracy: 0.1)
+        copia = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testLaCopiaProvvisoriaSuonaDallInizioAllaFineSenzaFermarsi() async throws {
+        let (url, _) = try await videoCifrato()
+        let lettore = try LettoreCifrato(chiave: chiave(), url: url, posto: VideoCifratoTests.posto)
+        let cartella = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: cartella) }
+        let copia = try VideoInChiaro(lettore: lettore, cartella: cartella)
+        let elemento = AVPlayerItem(asset: copia.asset)
+        let giocatore = AVPlayer(playerItem: elemento)
+        giocatore.isMuted = true
+        let finito = expectation(forNotification: .AVPlayerItemDidPlayToEndTime, object: elemento)
+        var fermate = 0
+        let guardia = giocatore.observe(\.timeControlStatus, options: [.new]) { g, _ in
+            if g.timeControlStatus == .waitingToPlayAtSpecifiedRate, g.currentTime().seconds > 0.1 { fermate += 1 }
+        }
+        giocatore.play()
+        await fulfillment(of: [finito], timeout: Double(VideoCifratoTests.secondi) + 20)
+        guardia.invalidate()
+        XCTAssertEqual(fermate, 0)
+    }
+
     func testUnVideoPesanteSuonaDallInizioAllaFineSenzaFermarsi() async throws {
         let (fonte, dimensione) = try await fonte()
         let durata = Double(VideoCifratoTests.secondi)

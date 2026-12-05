@@ -77,6 +77,30 @@ enum Suono {
     }
 }
 
+@MainActor
+enum Chiari {
+    private final class Debole {
+        weak var video: VideoInChiaro?
+        init(_ video: VideoInChiaro) { self.video = video }
+    }
+
+    private static var vivi: [String: Debole] = [:]
+    private static var inCorso: [String: Task<VideoInChiaro?, Never>] = [:]
+
+    static func prendi(_ pacchetto: Pacchetto, _ posto: String) async -> VideoInChiaro? {
+        let chiave = pacchetto.cartella.path + "|" + posto
+        if let video = vivi[chiave]?.video { return video }
+        if let lavoro = inCorso[chiave] { return await lavoro.value }
+        let lavoro = Task.detached(priority: .userInitiated) { try? VideoInChiaro(pacchetto: pacchetto, posto: posto) }
+        inCorso[chiave] = lavoro
+        let video = await lavoro.value
+        inCorso[chiave] = nil
+        vivi = vivi.filter { $0.value.video != nil }
+        if let video { vivi[chiave] = Debole(video) }
+        return video
+    }
+}
+
 struct MisuraVideo {
     var apertoIl = Ritorno.adesso()
     var hdr: Bool?
@@ -109,6 +133,8 @@ struct MisuraVideo {
     var fineFile = 0
     var limitate = 0
     var chiesti = 0
+    var inChiaro: Bool?
+    var preparato: Double = 0
 
     @MainActor static var ultima: MisuraVideo?
     @MainActor static weak var cassetto: Cassetto?
@@ -142,6 +168,9 @@ struct MisuraVideo {
             pezzi.append("\(codifica) \(larghezza)×\(altezza) \(uno(fps)) fps \(uno(mbit)) Mbit/s")
         }
         if durata > 0 { pezzi.append("durata \(tempo(durata)), guardato \(tempo(guardato))") }
+        if let inChiaro {
+            pezzi.append(inChiaro ? "copia provvisoria pronta in \(uno(preparato)) s" : "senza copia provvisoria")
+        }
         if luceMassima > 0 { pezzi.append("luce in più \(uno(luce))× su \(uno(luceMassima))×") }
         if fermate.isEmpty {
             pezzi.append("mai fermo")
@@ -218,6 +247,8 @@ final class Movimento: ObservableObject {
 
     let lettore = AVQueuePlayer()
     private var fonte: VideoCifrato?
+    private var chiaro: VideoInChiaro?
+    private var asset: AVAsset? { chiaro?.asset ?? fonte?.asset }
     private var fineGiro: NSObjectProtocol?
     private var anello: AVPlayerLooper?
     private var giriDellAnello: NSKeyValueObservation?
@@ -420,14 +451,15 @@ final class Movimento: ObservableObject {
         let dove = lettore.currentTime()
         let anello = inLoop
         let andava = vuoleAndare
+        if chiaro != nil {
+            parti(inAnello: anello, da: dove.isNumeric ? dove : nil, andava: andava)
+            return
+        }
         Task { @MainActor [weak self] in
             let nuova = await Task.detached(priority: .userInitiated) {
                 try? VideoCifrato(pacchetto: pacchetto, posto: posto)
             }.value
             guard let self, let nuova, self.inCorso else { return }
-            if self.misura.durata > 0 {
-                nuova.dosa(byteAlSecondo: Double(nuova.lettore.dimensione) / self.misura.durata)
-            }
             self.leggiLaConsegna()
             self.prima = self.misura
             self.fonte = nuova
@@ -449,27 +481,34 @@ final class Movimento: ObservableObject {
         fineGiro = nil
         lettore.removeAllItems()
         fonte = nil
+        chiaro = nil
     }
 
     func prepara(pacchetto: Pacchetto, posto: String) async {
         guard !pronto, !rotto else { return }
-        let fonte = await Task.detached(priority: .userInitiated) {
-            try? VideoCifrato(pacchetto: pacchetto, posto: posto)
-        }.value
-        guard let fonte, let d = try? await fonte.asset.load(.duration), d.seconds.isFinite,
-              (try? await fonte.asset.load(.isPlayable)) == true else {
+        let chiaro = await Chiari.prendi(pacchetto, posto)
+        var fonte: VideoCifrato?
+        if chiaro == nil {
+            fonte = await Task.detached(priority: .userInitiated) {
+                try? VideoCifrato(pacchetto: pacchetto, posto: posto)
+            }.value
+        }
+        guard let asset = chiaro?.asset ?? fonte?.asset, let d = try? await asset.load(.duration), d.seconds.isFinite,
+              (try? await asset.load(.isPlayable)) == true else {
             rotto = true
             return
         }
+        self.chiaro = chiaro
         self.fonte = fonte
         self.pacchetto = pacchetto
         self.posto = posto
-        let hdr = try? await fonte.asset.loadTracks(withMediaCharacteristic: .containsHDRVideo)
+        let hdr = try? await asset.loadTracks(withMediaCharacteristic: .containsHDRVideo)
         var nuova = MisuraVideo(hdr: hdr.map { !$0.isEmpty })
         nuova.durata = d.seconds
-        nuova.byteDelFile = fonte.lettore.dimensione
-        fonte.dosa(byteAlSecondo: Double(fonte.lettore.dimensione) / d.seconds)
-        if let traccia = try? await fonte.asset.loadTracks(withMediaType: .video).first {
+        nuova.byteDelFile = chiaro?.dimensione ?? fonte?.lettore.dimensione ?? 0
+        nuova.inChiaro = chiaro != nil
+        nuova.preparato = chiaro?.secondi ?? 0
+        if let traccia = try? await asset.loadTracks(withMediaType: .video).first {
             if let (lato, ritmo, dati, formati) = try? await traccia.load(.naturalSize, .nominalFrameRate,
                                                                          .estimatedDataRate, .formatDescriptions) {
                 nuova.larghezza = Int(abs(lato.width).rounded())
@@ -503,9 +542,9 @@ final class Movimento: ObservableObject {
     }
 
     private func parti(inAnello: Bool, da: CMTime? = nil, andava: Bool = true) {
-        guard let fonte else { return }
+        guard let asset else { return }
         ferma()
-        let modello = AVPlayerItem(asset: fonte.asset)
+        let modello = AVPlayerItem(asset: asset)
         modello.preferredForwardBufferDuration = Movimento.bufferDavanti
         inLoop = inAnello
         inCorso = true

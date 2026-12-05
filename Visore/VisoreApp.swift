@@ -113,6 +113,7 @@ final class StatoVisore: ObservableObject {
         for file in dentro where ["db", "mov"].contains(file.pathExtension) {
             try? FileManager.default.removeItem(at: file)
         }
+        VideoInChiaro.pulisci()
         Deposito.scarta(Deposito.arrivo)
         Deposito.scarta(Deposito.arrivoDiPrima)
         Privato.ripulisciLeImpostazioni()
