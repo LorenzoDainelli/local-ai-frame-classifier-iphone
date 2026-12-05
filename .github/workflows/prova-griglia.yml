@@ -75,6 +75,7 @@ jobs:
           mkdir -p schermate
           xcrun xcresulttool export attachments --path prove.xcresult --output-path schermate || true
           cd schermate && for f in $(find . -name "*.txt" -size +1k); do echo "=== $f"; cat "$f"; done
+          grep -rh "^MISURA" . || true
       - name: Schermate piccole nel registro
         if: always()
         run: |
