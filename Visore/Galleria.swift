@@ -325,7 +325,7 @@ struct GrigliaGiorni: View {
                           perGiorno: elenco.perGiorno, livello: i, proporzioni: proporzioni,
                           cuori: cassetto.cuori, scelti: scelti, visto: visto,
                           cima: comeIPhone ? AnyView(vuotoIPhone) : AnyView(sopra(linea)),
-                          fondo: max(sottoBarra, scelti == nil ? 0 : altaScelta + Gesti.bordi.bottom) + 6, timone: timone, azioni: azioniGriglia(linea),
+                          fondo: max(sottoBarra, scelti == nil ? 0 : altaScelta + piedeScelta) + 6, timone: timone, azioni: azioniGriglia(linea),
                           rovescio: comeIPhone, sottoTesta: comeIPhone ? altoTesta : 0)
                 .ignoresSafeArea(.container, edges: .vertical)
         }
@@ -388,7 +388,7 @@ struct GrigliaGiorni: View {
                                     }
                                 }, togli: { chiedeTogli = true }, finito: finito)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altaScelta = $0 }
-                        .padding(.bottom, Gesti.bordi.bottom)
+                        .padding(.bottom, piedeScelta)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -417,6 +417,10 @@ struct GrigliaGiorni: View {
             }
         }
         .onDisappear { if scelti != nil { scelti = nil; interfaccia.scegliendo = false } }
+    }
+
+    private var piedeScelta: CGFloat {
+        sottoBarra >= altaScelta ? sottoBarra - altaScelta : Gesti.bordi.bottom
     }
 
     private var comeIPhone: Bool { Griglia.comeIPhone && radice }

@@ -65,7 +65,7 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   la apre con Face ID. Con il primo pacchetto vero la prova sparisce.
 - **Barra in basso**: la barra vera di iPhone (iOS 26, vetro liquido di sistema), bassa come
   in Foto, con solo **Scatti, Nodi, Persone**; la sezione scelta è arancio. Toccare di nuovo
-  la sezione in cui sei riporta alla prima pagina o in cima. Durante «Scegli» la barra sparisce.
+  la sezione in cui sei riporta alla prima pagina o in cima. Durante «Scegli» la barra sparisce e la barra della scelta prende esattamente il suo posto (stessa cima), così le foto non si muovono.
 - **Scatti e foto**: «Scatti» è il nome della galleria (sezione, titolo, giro). «Foto» resta
   dove si parla di una foto o del tipo foto (contro Live e video).
 - **In alto a destra**, in ogni pagina principale: la **lente (Cerca)** a sinistra

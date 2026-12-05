@@ -328,6 +328,9 @@ final class GrigliaProve: XCTestCase {
         a.name = "misura-scegli"
         a.lifetime = .keepAlways
         add(a)
+        XCTAssertEqual(spazioScegliendo, spazioPrima, "scegliendo cambia lo spazio sotto la griglia: \(testo)")
+        XCTAssertEqual(spazioDopo, spazioPrima, "dopo Annulla cambia lo spazio sotto la griglia: \(testo)")
+        XCTAssertLessThanOrEqual(abs(sceltaSu - barraSu), 0.5, "la barra della scelta non sta al posto della barra in basso: \(testo)")
         XCTAssertLessThanOrEqual(abs(andata), 0.5, "scegliendo la griglia si sposta: \(testo)")
         XCTAssertLessThanOrEqual(abs(ritorno), 0.5, "dopo Annulla la griglia si sposta: \(testo)")
     }
