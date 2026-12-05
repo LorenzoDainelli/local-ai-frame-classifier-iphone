@@ -140,7 +140,7 @@ struct MisuraVideo {
     @MainActor static weak var cassetto: Cassetto?
 
     static let breve = 0.1
-    static let daCopiare = 10
+    static let daCopiare = 4
     static let posti = 12
     static let negliAppunti: TimeInterval = 10 * 60
 
