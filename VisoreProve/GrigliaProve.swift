@@ -284,6 +284,54 @@ final class GrigliaProve: XCTestCase {
         XCTAssertLessThanOrEqual(spazio, sotto + 12, "l'ultima riga deve stare appena sopra la barra, senza una riga vuota")
     }
 
+    private func righe(_ griglia: XCUIElement) -> [CGFloat] {
+        let tutte = griglia.images.matching(NSPredicate(format: "label == 'Foto'"))
+        var su: Set<Int> = []
+        for n in 0..<min(tutte.count, 80) {
+            let f = tutte.element(boundBy: n).frame
+            if f.width > 4, f.minY > app.frame.minY, f.maxY < app.frame.maxY { su.insert(Int((f.minY * 100).rounded())) }
+        }
+        return su.sorted().map { CGFloat($0) / 100 }
+    }
+
+    private func spostamento(_ prima: [CGFloat], _ dopo: [CGFloat]) -> CGFloat {
+        guard !prima.isEmpty, !dopo.isEmpty else { return .greatestFiniteMagnitude }
+        let y = prima[prima.count / 2]
+        return dopo.min { abs($0 - y) < abs($1 - y) }! - y
+    }
+
+    func testScegliNonMuoveLaGriglia() {
+        let griglia = apri()
+        let barra = app.tabBars.firstMatch
+        XCTAssertTrue(barra.waitForExistence(timeout: 10))
+        let prima = righe(griglia)
+        let spazioPrima = griglia.value as? String ?? "?"
+        let barraSu = barra.frame.minY
+        app.buttons["Scegli"].firstMatch.tap()
+        sleep(3)
+        let cuore = app.buttons.matching(NSPredicate(format: "label == 'Metti il cuore' OR label == 'Togli il cuore'")).firstMatch
+        XCTAssertTrue(cuore.waitForExistence(timeout: 15))
+        let scegliendo = righe(griglia)
+        let spazioScegliendo = griglia.value as? String ?? "?"
+        let sceltaSu = cuore.frame.minY - 5
+        app.buttons["Annulla"].firstMatch.tap()
+        sleep(3)
+        let dopo = righe(griglia)
+        let spazioDopo = griglia.value as? String ?? "?"
+        let andata = spostamento(prima, scegliendo)
+        let ritorno = spostamento(prima, dopo)
+        let testo = "MISURA scegli · schermo \(app.frame.maxY) · cima barra \(barraSu) · cima barra scelta \(sceltaSu)"
+            + " · spazio \(spazioPrima) / \(spazioScegliendo) / \(spazioDopo)"
+            + " · righe prima \(prima.prefix(8)) · scegliendo \(scegliendo.prefix(8)) · dopo \(dopo.prefix(8))"
+            + " · spostamento \(andata) e \(ritorno)"
+        let a = XCTAttachment(string: testo)
+        a.name = "misura-scegli"
+        a.lifetime = .keepAlways
+        add(a)
+        XCTAssertLessThanOrEqual(abs(andata), 0.5, "scegliendo la griglia si sposta: \(testo)")
+        XCTAssertLessThanOrEqual(abs(ritorno), 0.5, "dopo Annulla la griglia si sposta: \(testo)")
+    }
+
     func testScegliNonTogliRighe() {
         let griglia = apri()
         app.buttons["Scegli"].firstMatch.tap()
