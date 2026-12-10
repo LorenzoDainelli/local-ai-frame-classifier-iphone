@@ -36,12 +36,15 @@ final class Miniature {
         return nil
     }
 
-    func carica(_ pacchetto: Pacchetto, _ posto: String, lato: CGFloat) async -> UIImage? {
+    func carica(_ pacchetto: Pacchetto, _ posto: String, lato: CGFloat,
+                annullabile: Bool = false) async -> UIImage? {
         if let fatta = pronta(posto, lato: lato) { return fatta }
         let scalino = Miniature.scalino(lato)
-        let immagine = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let dati = try? pacchetto.apri(posto),
-                  let fonte = CGImageSourceCreateWithData(dati as CFData, nil) else { return nil }
+        let lavoro = Task.detached(priority: .userInitiated) { () -> UIImage? in
+            if annullabile, Task.isCancelled { return nil }
+            guard let dati = try? pacchetto.apri(posto) else { return nil }
+            if annullabile, Task.isCancelled { return nil }
+            guard let fonte = CGImageSourceCreateWithData(dati as CFData, nil) else { return nil }
             let opzioni: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -50,7 +53,17 @@ final class Miniature {
             ]
             guard let cg = CGImageSourceCreateThumbnailAtIndex(fonte, 0, opzioni as CFDictionary) else { return nil }
             return UIImage(cgImage: cg)
-        }.value
+        }
+        let immagine: UIImage?
+        if annullabile {
+            immagine = await withTaskCancellationHandler {
+                await lavoro.value
+            } onCancel: {
+                lavoro.cancel()
+            }
+        } else {
+            immagine = await lavoro.value
+        }
         if let immagine {
             cache.setObject(immagine, forKey: chiave(posto, scalino),
                             cost: Int(immagine.size.width * immagine.size.height * immagine.scale * immagine.scale * 4))

@@ -387,9 +387,13 @@ final class CellaFoto: UICollectionViewCell {
         carica(s, pacchetto: pacchetto, px: px)
     }
 
+    static func fonte(_ s: Scatto, px: CGFloat) -> String {
+        px > 700 && !s.video ? s.posto : (s.mini ?? s.posto)
+    }
+
     private func carica(_ s: Scatto, pacchetto: Pacchetto, px: CGFloat) {
         let piccola = s.mini ?? s.posto
-        let fonte = px > 700 && !s.video ? s.posto : piccola
+        let fonte = CellaFoto.fonte(s, px: px)
         let serve = Miniature.scalino(px)
         guard caricato < serve else { return }
         if lavoro != nil, chiesto >= serve { return }
@@ -406,8 +410,10 @@ final class CellaFoto: UICollectionViewCell {
         lavoro?.cancel()
         chiesto = serve
         lavoro = Task { [weak self] in
-            var nuova = await Miniature.tutte.carica(pacchetto, fonte, lato: px)
-            if nuova == nil, fonte != piccola { nuova = await Miniature.tutte.carica(pacchetto, piccola, lato: px) }
+            var nuova = await Miniature.tutte.carica(pacchetto, fonte, lato: px, annullabile: true)
+            if nuova == nil, fonte != piccola, !Task.isCancelled {
+                nuova = await Miniature.tutte.carica(pacchetto, piccola, lato: px, annullabile: true)
+            }
             guard let self, let nuova, !Task.isCancelled, self.id == id else { return }
             self.caricato = serve
             self.lavoro = nil
@@ -697,7 +703,7 @@ final class Ospite: UIHostingController<AnyView> {
 }
 
 final class GrigliaController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate,
-    UIGestureRecognizerDelegate {
+    UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
     private var dati: GrigliaNativa
     private let disposizione = Disposizione()
     private var vista: UICollectionView!
@@ -730,6 +736,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     private var periodoDal: String?
     private var periodoAl: String?
     private var periodoMandato = false
+    private var anticipi: [String: Task<Void, Never>] = [:]
 
     static let livelli = [1, 3, 5, 15, 31]
     static let livelliLarghi = [3, 7, 9, 25, 51]
@@ -763,6 +770,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         vista.delaysContentTouches = false
         vista.dataSource = self
         vista.delegate = self
+        vista.prefetchDataSource = self
         vista.register(CellaFoto.self, forCellWithReuseIdentifier: "foto")
         for tipo in ["giorno", "mese", "anno"] {
             vista.register(CellaTestata.self, forSupplementaryViewOfKind: tipo, withReuseIdentifier: tipo)
@@ -990,6 +998,7 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
     private func metti() {
         let vecchi = scatti
         scatti = dati.scatti
+        fermaGliAnticipi()
         guard largo > 0 else {
             vista.reloadData()
             return
@@ -1123,6 +1132,36 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
             configura(foto, indexPath.item, px: px(indexPath.item), animato: false)
         }
         return c
+    }
+
+    private var pxDelleCelle: CGFloat {
+        let lato = max(disposizione.da.lato, disposizione.a.celle.isEmpty ? 0 : disposizione.a.lato)
+        return lato * max(1, traitCollection.displayScale)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
+        let px = pxDelleCelle
+        let pacchetto = dati.pacchetto
+        for ip in indexPaths where ip.item < scatti.count {
+            let fonte = CellaFoto.fonte(scatti[ip.item], px: px)
+            guard anticipi[fonte] == nil, Miniature.tutte.pronta(fonte, lato: px) == nil else { continue }
+            anticipi[fonte] = Task { [weak self] in
+                _ = await Miniature.tutte.carica(pacchetto, fonte, lato: px, annullabile: true)
+                self?.anticipi[fonte] = nil
+            }
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
+        let px = pxDelleCelle
+        for ip in indexPaths where ip.item < scatti.count {
+            anticipi.removeValue(forKey: CellaFoto.fonte(scatti[ip.item], px: px))?.cancel()
+        }
+    }
+
+    private func fermaGliAnticipi() {
+        for lavoro in anticipi.values { lavoro.cancel() }
+        anticipi.removeAll()
     }
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String,
