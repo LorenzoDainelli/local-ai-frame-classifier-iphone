@@ -1134,28 +1134,22 @@ final class GrigliaController: UIViewController, UICollectionViewDataSource, UIC
         return c
     }
 
-    private var pxDelleCelle: CGFloat {
-        let lato = max(disposizione.da.lato, disposizione.a.celle.isEmpty ? 0 : disposizione.a.lato)
-        return lato * max(1, traitCollection.displayScale)
-    }
-
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        let px = pxDelleCelle
         let pacchetto = dati.pacchetto
         for ip in indexPaths where ip.item < scatti.count {
-            let fonte = CellaFoto.fonte(scatti[ip.item], px: px)
-            guard anticipi[fonte] == nil, Miniature.tutte.pronta(fonte, lato: px) == nil else { continue }
+            let lato = px(ip.item)
+            let fonte = CellaFoto.fonte(scatti[ip.item], px: lato)
+            guard anticipi[fonte] == nil, Miniature.tutte.pronta(fonte, lato: lato) == nil else { continue }
             anticipi[fonte] = Task { [weak self] in
-                _ = await Miniature.tutte.carica(pacchetto, fonte, lato: px, annullabile: true)
+                _ = await Miniature.tutte.carica(pacchetto, fonte, lato: lato, annullabile: true)
                 self?.anticipi[fonte] = nil
             }
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
-        let px = pxDelleCelle
         for ip in indexPaths where ip.item < scatti.count {
-            anticipi.removeValue(forKey: CellaFoto.fonte(scatti[ip.item], px: px))?.cancel()
+            anticipi.removeValue(forKey: CellaFoto.fonte(scatti[ip.item], px: px(ip.item)))?.cancel()
         }
     }
 

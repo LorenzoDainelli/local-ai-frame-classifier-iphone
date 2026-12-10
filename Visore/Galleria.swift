@@ -9,7 +9,10 @@ final class Miniature {
     static let scalini: [CGFloat] = [96, 200, 400, 640, 1400]
     private let cache = NSCache<NSString, UIImage>()
 
-    init() { cache.totalCostLimit = 160 * 1024 * 1024 }
+    init() {
+        let ventesimo = ProcessInfo.processInfo.physicalMemory / 20
+        cache.totalCostLimit = Int(min(400 * 1024 * 1024, max(160 * 1024 * 1024, ventesimo)))
+    }
 
     func sfuma() { cache.removeAllObjects() }
 
