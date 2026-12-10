@@ -120,6 +120,31 @@ final class FiltriTests: XCTestCase {
         XCTAssertEqual(try archivio.giorni(filtro: Filtro(persone: [1])).first?.luoghi, ["Firenze"])
     }
 
+    func testIFigliDeiNodiInUnaDomandaComePrima() throws {
+        var genitori: [Int64?] = [nil]
+        while let genitore = genitori.popLast() {
+            let prima = try archivio.nodi(figliDi: genitore)
+            let ora = try archivio.nodiConFigli(figliDi: genitore)
+            XCTAssertEqual(ora.map(\.nodo.id), prima.map(\.id))
+            for (nodo, figli) in ora {
+                XCTAssertEqual(figli, !(try archivio.nodi(figliDi: nodo.id)).isEmpty)
+                genitori.append(nodo.id)
+            }
+        }
+    }
+
+    func testAcasoIlTotaleESommaDeiTipi() throws {
+        let scelte: [Mescola] = [Mescola(), Mescola(generi: ["video"]), Mescola(generi: ["foto", "live"]),
+                                 Mescola(nodi: [1]), Mescola(generi: ["live"], nodi: [3]), Mescola(persone: [1])]
+        for m in scelte {
+            let t = try archivio.quantiPerGenere(mescola: m)
+            let somma = m.generi.count < Mescola.generiTutti.count
+                ? m.generi.reduce(0) { $0 + (t[$1] ?? 0) }
+                : t.values.reduce(0, +)
+            XCTAssertEqual(somma, try archivio.quanti(mescola: m))
+        }
+    }
+
     func testINodiVuotiNonCompaiono() throws {
         XCTAssertEqual(try archivio.nodi(figliDi: nil).map(\.nome), ["Animali", "Mare e monti"])
         XCTAssertEqual(try archivio.nodi(figliDi: 1).map(\.nome), ["Gatti"])

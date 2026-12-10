@@ -292,6 +292,14 @@ public final class Archivio {
         return try righe(sql, genitore.map { [$0] } ?? [], Archivio.nodo)
     }
 
+    public func nodiConFigli(figliDi genitore: Int64?) throws -> [(nodo: Nodo, figli: Bool)] {
+        let figli = "EXISTS (SELECT 1 FROM nodi f WHERE f.genitore_id = nodi.id AND f.quanti_col_ramo > 0)"
+        let sql = genitore == nil
+            ? "SELECT \(campiNodo), \(figli) FROM nodi WHERE genitore_id IS NULL AND quanti_col_ramo > 0 ORDER BY posizione, id"
+            : "SELECT \(campiNodo), \(figli) FROM nodi WHERE genitore_id = ? AND quanti_col_ramo > 0 ORDER BY posizione, id"
+        return try righe(sql, genitore.map { [$0] } ?? []) { r in (Archivio.nodo(r), (r.intero(5) ?? 0) != 0) }
+    }
+
     public func nodi(con ids: [Int64]) throws -> [Nodo] {
         guard !ids.isEmpty else { return [] }
         let posti = Array(repeating: "?", count: ids.count).joined(separator: ",")

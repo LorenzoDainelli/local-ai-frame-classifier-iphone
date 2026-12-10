@@ -737,8 +737,11 @@ struct SceltaCasuale: View {
 
     private func conta() {
         let a = pacchetto.archivio
-        let n = (try? a.quanti(mescola: ricetta.mescola)) ?? 0
-        let t = (try? a.quantiPerGenere(mescola: ricetta.mescola)) ?? [:]
+        let m = ricetta.mescola
+        let t = (try? a.quantiPerGenere(mescola: m)) ?? [:]
+        let n = m.generi.count < Mescola.generiTutti.count
+            ? m.generi.reduce(0) { $0 + (t[$1] ?? 0) }
+            : t.values.reduce(0, +)
         if n == 0, quanti > 0 { tremaZero += 1 }
         withAnimation(Moto.passo) {
             quanti = n

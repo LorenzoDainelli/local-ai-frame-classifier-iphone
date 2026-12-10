@@ -548,8 +548,7 @@ struct SceltaNodo: View {
         .toolbar { Button("Annulla") { annulla() } }
         .onAppear {
             guard nodi.isEmpty else { return }
-            let figli = (try? pacchetto.archivio.nodi(figliDi: genitore?.id)) ?? []
-            nodi = figli.map { Ramo(nodo: $0, figli: !((try? pacchetto.archivio.nodi(figliDi: $0.id)) ?? []).isEmpty) }
+            nodi = ((try? pacchetto.archivio.nodiConFigli(figliDi: genitore?.id)) ?? []).map { Ramo(nodo: $0.nodo, figli: $0.figli) }
         }
     }
 }
