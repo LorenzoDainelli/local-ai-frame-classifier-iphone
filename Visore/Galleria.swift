@@ -10,8 +10,11 @@ final class Miniature {
     private let cache = NSCache<NSString, UIImage>()
 
     init() {
-        let ventesimo = ProcessInfo.processInfo.physicalMemory / 20
-        cache.totalCostLimit = Int(min(400 * 1024 * 1024, max(160 * 1024 * 1024, ventesimo)))
+        let mega: UInt64 = 1024 * 1024
+        let ventesimo: UInt64 = ProcessInfo.processInfo.physicalMemory / 20
+        let almeno: UInt64 = max(160 * mega, ventesimo)
+        let limite: UInt64 = min(400 * mega, almeno)
+        cache.totalCostLimit = Int(limite)
     }
 
     func sfuma() { cache.removeAllObjects() }
