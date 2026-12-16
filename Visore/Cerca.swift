@@ -61,12 +61,13 @@ struct Cerca: View {
     @State private var anni: [Anno] = []
     @State private var luoghi: [Luogo] = []
     @State private var persone: [Persona] = []
+    @State private var conOggetti = false
     @State private var scelta: Scelta?
     @State private var conParole = false
     @FocusState private var dentro: Bool
 
     enum Scelta: String, Identifiable {
-        case luogo, persona, nodo
+        case luogo, persona, nodo, oggetto
         var id: String { rawValue }
     }
 
@@ -113,6 +114,7 @@ struct Cerca: View {
                 anni = (try? pacchetto.archivio.anni()) ?? []
                 luoghi = (try? pacchetto.archivio.luoghi()) ?? []
                 persone = (try? pacchetto.archivio.persone()) ?? []
+                conOggetti = pacchetto.archivio.conOggetti
                 conParole = pacchetto.archivio.ciSonoParole()
             }
             if filtro.vuoto, testo.isEmpty { dentro = true }
@@ -256,6 +258,10 @@ struct Cerca: View {
                         }
                         Button { scelta = .nodo } label: { Pillola(testo: "Nodo…", simbolo: "square.grid.2x2") }
                             .buttonStyle(Premuto())
+                        if conOggetti {
+                            Button { scelta = .oggetto } label: { Pillola(testo: "Oggetto…", simbolo: Oggetti.simbolo) }
+                                .buttonStyle(Premuto())
+                        }
                     }
                 }
                 Text("Scrivi una parola, oppure tocca un filtro. I filtri si sommano: si tolgono con la loro ×.")
@@ -317,6 +323,13 @@ struct Cerca: View {
                 }
             }.buttonStyle(Premibile()))))
         }
+        for o in t.oggetti {
+            v.append(VoceTrovata(id: "o\(o.id)", vista: AnyView(Button { usa { Oggetti.aggiungi(o.id, a: &$0) } } label: {
+                Riga(titolo: o.nome, sottotitolo: "Oggetto: aggiungi come filtro", numero: o.quantiColRamo) {
+                    Icona(simbolo: Oggetti.simbolo)
+                }
+            }.buttonStyle(Premibile()))))
+        }
         for l in t.luoghi {
             v.append(VoceTrovata(id: "l\(l.id)", vista: AnyView(Button { usa { $0.luogo = l.id } } label: {
                 Riga(titolo: l.nome, sottotitolo: "Luogo: aggiungi come filtro", numero: l.quanti) { Icona(simbolo: "mappin.and.ellipse") }
@@ -354,6 +367,11 @@ struct Cerca: View {
             let nome = persone.first { $0.id == id }?.nome ?? (try? pacchetto.archivio.persona(id))?.nome ?? "?"
             uscita.append(Pill(id: "persona-\(id)", testo: nome, simbolo: "person",
                                togli: { withAnimation(Moto.passo) { filtro.persone.removeAll { $0 == id } } }))
+        }
+        for id in filtro.oggetti {
+            let nome = (try? pacchetto.archivio.oggetto(id))?.nome ?? "?"
+            uscita.append(Pill(id: "oggetto-\(id)", testo: nome, simbolo: Oggetti.simbolo,
+                               togli: { withAnimation(Moto.passo) { filtro.oggetti.removeAll { $0 == id } } }))
         }
         if let n = filtro.nodo {
             let nome = (try? pacchetto.archivio.nodo(n))?.nome ?? "?"
@@ -411,6 +429,7 @@ struct Cerca: View {
             Button("Luogo…") { scelta = .luogo }.disabled(luoghi.isEmpty)
             Button("Persona…") { scelta = .persona }.disabled(persone.isEmpty)
             Button("Nodo…") { scelta = .nodo }
+            Button("Oggetto…") { scelta = .oggetto }.disabled(!conOggetti)
             Menu("Tipo") {
                 ForEach(Frase.generi) { g in
                     Button(g.nome) { usa { $0.genere = g.id } }
@@ -441,6 +460,10 @@ struct Cerca: View {
                     $0.nodo = nodo.id
                     $0.soloQui = false
                 }
+            }
+        case .oggetto:
+            SceltaOggetto(pacchetto: pacchetto, genitore: nil, scelti: Set(filtro.oggetti), annulla: { scelta = nil }) { o in
+                usa { Oggetti.aggiungi(o.id, a: &$0) }
             }
         }
     }

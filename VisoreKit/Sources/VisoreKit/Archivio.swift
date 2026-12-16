@@ -35,6 +35,14 @@ public struct Nodo: Identifiable, Hashable {
     public let quantiColRamo: Int
 }
 
+public struct Oggetto: Identifiable, Hashable {
+    public let id: Int64
+    public let genitoreId: Int64?
+    public let nome: String
+    public let quanti: Int
+    public let quantiColRamo: Int
+}
+
 public struct Persona: Identifiable, Hashable {
     public let id: Int64
     public let nome: String
@@ -82,6 +90,7 @@ public struct Riassunto: Equatable {
 public struct Dettagli: Equatable {
     public let nodi: [Nodo]
     public let persone: [Persona]
+    public let oggetti: [Oggetto]
 }
 
 public struct Trovati: Equatable {
@@ -89,13 +98,15 @@ public struct Trovati: Equatable {
     public let nodi: [Nodo]
     public let luoghi: [Luogo]
     public let anni: [Anno]
+    public let oggetti: [Oggetto]
 
-    public var vuoto: Bool { persone.isEmpty && nodi.isEmpty && luoghi.isEmpty && anni.isEmpty }
+    public var vuoto: Bool { persone.isEmpty && nodi.isEmpty && luoghi.isEmpty && anni.isEmpty && oggetti.isEmpty }
 }
 
 public struct Filtro: Hashable {
     public var parole: [String]
     public var persone: [Int64]
+    public var oggetti: [Int64]
     public var nodo: Int64?
     public var soloQui: Bool
     public var luogo: Int64?
@@ -104,12 +115,13 @@ public struct Filtro: Hashable {
     public var vecchiePrima: Bool
     public var impronte: [String]?
 
-    public init(parole: [String] = [], persone: [Int64] = [], nodo: Int64? = nil, soloQui: Bool = false,
+    public init(parole: [String] = [], persone: [Int64] = [], oggetti: [Int64] = [], nodo: Int64? = nil, soloQui: Bool = false,
                 luogo: Int64? = nil, anno: String? = nil, genere: String? = nil, vecchiePrima: Bool = false,
                 impronte: [String]? = nil) {
         self.impronte = impronte
         self.parole = parole
         self.persone = persone
+        self.oggetti = oggetti
         self.nodo = nodo
         self.soloQui = soloQui
         self.luogo = luogo
@@ -124,7 +136,7 @@ public struct Filtro: Hashable {
     }
 
     public var vuoto: Bool {
-        parole.isEmpty && persone.isEmpty && nodo == nil && luogo == nil && anno == nil && genere == nil
+        parole.isEmpty && persone.isEmpty && oggetti.isEmpty && nodo == nil && luogo == nil && anno == nil && genere == nil
             && impronte == nil
     }
 }
@@ -132,6 +144,7 @@ public struct Filtro: Hashable {
 public final class Archivio {
 
     private var db: OpaquePointer?
+    public private(set) var conOggetti = false
     private let campiScatto = "s.id, s.genere, s.giorno, s.posto, s.posto_movimento, s.mini, s.larghezza, s.altezza, s.durata_ms, s.nota, s.data_locale, l.nome, s.impronta"
     private let daScatti = "FROM scatti s LEFT JOIN luoghi l ON l.id = s.luogo_id"
 
@@ -141,6 +154,7 @@ public final class Archivio {
             db = nil
             throw ErroreVisore.archivioIlleggibile
         }
+        try preparaOggetti()
     }
 
     public init(dati: Data) throws {
@@ -160,9 +174,31 @@ public final class Archivio {
             db = nil
             throw ErroreVisore.archivioIlleggibile
         }
+        try preparaOggetti()
     }
 
     deinit { sqlite3_close(db) }
+
+    private func preparaOggetti() throws {
+        let tabelle = try righe("""
+            SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('oggetti', 'oggetti_negli_scatti')
+            """, []) { Int($0.intero(0) ?? 0) }.first ?? 0
+        if tabelle == 2 {
+            conOggetti = try righe("SELECT EXISTS (SELECT 1 FROM oggetti WHERE quanti_col_ramo > 0)", []) {
+                $0.intero(0) ?? 0
+            }.first == 1
+            return
+        }
+        let vuote = """
+        PRAGMA temp_store = MEMORY;
+        CREATE TEMP TABLE IF NOT EXISTS oggetti (id INTEGER PRIMARY KEY, genitore_id INTEGER, nome TEXT NOT NULL,
+          quanti INTEGER NOT NULL DEFAULT 0, quanti_col_ramo INTEGER NOT NULL DEFAULT 0);
+        CREATE TEMP TABLE IF NOT EXISTS oggetti_negli_scatti (scatto_id INTEGER NOT NULL, oggetto_id INTEGER NOT NULL,
+          PRIMARY KEY (scatto_id, oggetto_id));
+        """
+        guard sqlite3_exec(db, vuote, nil, nil, nil) == SQLITE_OK else { throw ErroreVisore.archivioIlleggibile }
+        conOggetti = false
+    }
 
     public func scatti(nodo: Int64? = nil, persona: Int64? = nil, soloQui: Bool = false,
                        limite: Int = 500, dopo: Int = 0) throws -> [Scatto] {
@@ -215,6 +251,14 @@ public final class Archivio {
         for p in f.persone {
             parti.append("s.id IN (SELECT scatto_id FROM persone_negli_scatti WHERE persona_id = ?)")
             legami.append(p)
+        }
+        for o in f.oggetti {
+            parti.append("""
+            s.id IN (SELECT scatto_id FROM oggetti_negli_scatti WHERE oggetto_id IN (
+              WITH RECURSIVE ramo(id) AS (SELECT ? UNION SELECT o.id FROM oggetti o JOIN ramo r ON o.genitore_id = r.id)
+              SELECT id FROM ramo))
+            """)
+            legami.append(o)
         }
         if let l = f.luogo {
             parti.append("s.luogo_id = ?")
@@ -273,11 +317,31 @@ public final class Archivio {
     }
 
     private let campiNodo = "id, genitore_id, nome, quanti, quanti_col_ramo"
+    private let campiOggetto = "o.id, o.genitore_id, o.nome, o.quanti, o.quanti_col_ramo"
     private let campiPersona = "p.id, p.nome, p.volto, p.quanti, p.dal_giorno, p.al_giorno"
 
     static func nodo(_ r: Riga) -> Nodo {
         Nodo(id: r.intero(0)!, genitoreId: r.intero(1), nome: r.testo(2)!,
              quanti: Int(r.intero(3)!), quantiColRamo: Int(r.intero(4)!))
+    }
+
+    static func oggetto(_ r: Riga) -> Oggetto {
+        Oggetto(id: r.intero(0)!, genitoreId: r.intero(1), nome: r.testo(2)!,
+                quanti: Int(r.intero(3)!), quantiColRamo: Int(r.intero(4)!))
+    }
+
+    public func oggettiConFigli(figliDi genitore: Int64?) throws -> [(oggetto: Oggetto, figli: Bool)] {
+        let figli = "EXISTS (SELECT 1 FROM oggetti f WHERE f.genitore_id = o.id AND f.quanti_col_ramo > 0)"
+        let dove = genitore == nil ? "o.genitore_id IS NULL" : "o.genitore_id = ?"
+        let sql = """
+        SELECT \(campiOggetto), \(figli) FROM oggetti o WHERE \(dove) AND o.quanti_col_ramo > 0
+        ORDER BY o.nome COLLATE NOCASE, o.id
+        """
+        return try righe(sql, genitore.map { [$0] } ?? []) { r in (Archivio.oggetto(r), (r.intero(5) ?? 0) != 0) }
+    }
+
+    public func oggetto(_ id: Int64) throws -> Oggetto? {
+        try righe("SELECT \(campiOggetto) FROM oggetti o WHERE o.id = ?", [id], Archivio.oggetto).first
     }
 
     static func persona(_ r: Riga) -> Persona {
@@ -453,12 +517,16 @@ public final class Archivio {
             SELECT \(campiPersona) FROM persone_negli_scatti x JOIN persone p ON p.id = x.persona_id
             WHERE x.scatto_id = ? ORDER BY p.quanti DESC, p.nome, p.id
             """, [scatto], Archivio.persona)
-        return Dettagli(nodi: nodi, persone: persone)
+        let oggetti = try righe("""
+            SELECT \(campiOggetto) FROM oggetti_negli_scatti x JOIN oggetti o ON o.id = x.oggetto_id
+            WHERE x.scatto_id = ? ORDER BY o.nome COLLATE NOCASE, o.id
+            """, [scatto], Archivio.oggetto)
+        return Dettagli(nodi: nodi, persone: persone, oggetti: oggetti)
     }
 
     public func trovati(_ testo: String) throws -> Trovati {
         let scritto = testo.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !scritto.isEmpty else { return Trovati(persone: [], nodi: [], luoghi: [], anni: []) }
+        guard !scritto.isEmpty else { return Trovati(persone: [], nodi: [], luoghi: [], anni: [], oggetti: []) }
         let inizio = Archivio.simile(scritto) + "%"
         let parola = "% " + inizio
         let persone = try righe("""
@@ -473,12 +541,16 @@ public final class Archivio {
             SELECT l.id, l.nome, count(s.id) AS n FROM luoghi l JOIN scatti s ON s.luogo_id = l.id
             WHERE l.nome LIKE ? ESCAPE '\\' OR l.nome LIKE ? ESCAPE '\\' GROUP BY l.id ORDER BY n DESC, l.nome LIMIT 20
             """, [inizio, parola]) { r in Luogo(id: r.intero(0)!, nome: r.testo(1)!, quanti: Int(r.intero(2)!)) }
+        let oggetti = try righe("""
+            SELECT \(campiOggetto) FROM oggetti o WHERE o.quanti_col_ramo > 0
+            AND (o.nome LIKE ? ESCAPE '\\' OR o.nome LIKE ? ESCAPE '\\') ORDER BY o.quanti_col_ramo DESC, o.nome LIMIT 20
+            """, [inizio, parola], Archivio.oggetto)
         var anni: [Anno] = []
         if Archivio.annoScritto(scritto) {
             let n = try quanti(filtro: Filtro(anno: scritto))
             if n > 0 { anni = [Anno(anno: scritto, quanti: n)] }
         }
-        return Trovati(persone: persone, nodi: nodi, luoghi: luoghi, anni: anni)
+        return Trovati(persone: persone, nodi: nodi, luoghi: luoghi, anni: anni, oggetti: oggetti)
     }
 
     public func ciSonoParole() -> Bool {

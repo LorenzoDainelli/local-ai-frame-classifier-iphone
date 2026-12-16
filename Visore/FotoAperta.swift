@@ -859,6 +859,19 @@ struct Informazioni: View {
                             }
                         }
                     }
+                    if let oggetti = dettagli?.oggetti, !oggetti.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("OGGETTI").etichettaMaiuscola().padding(.horizontal, 4)
+                            Fila {
+                                ForEach(oggetti) { o in
+                                    NavigationLink(value: o) {
+                                        Pillola(testo: o.nome, simbolo: Oggetti.simbolo)
+                                    }
+                                    .buttonStyle(Premuto())
+                                }
+                            }
+                        }
+                    }
                     if let nota = scatto.nota, !nota.isEmpty {
                         GruppoImpostazioni(titolo: "Nota") { Spiegazione(testo: nota) }
                     }

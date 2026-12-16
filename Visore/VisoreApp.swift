@@ -734,6 +734,7 @@ extension View {
     func destinazioni(_ pacchetto: Pacchetto) -> some View {
         navigationDestination(for: Nodo.self) { NodoVista(pacchetto: pacchetto, nodo: $0) }
             .navigationDestination(for: Persona.self) { PersonaVista(pacchetto: pacchetto, persona: $0) }
+            .navigationDestination(for: Oggetto.self) { OggettoVista(pacchetto: pacchetto, oggetto: $0) }
             .navigationDestination(for: Coppia.self) { CoppiaVista(pacchetto: pacchetto, coppia: $0) }
             .navigationDestination(for: TutteLeRaccolte.self) { _ in RaccolteVista(pacchetto: pacchetto) }
             .navigationDestination(for: QualeRaccolta.self) { RaccoltaVista(pacchetto: pacchetto, quale: $0) }
