@@ -22,8 +22,8 @@ public final class Pacchetto {
         self.archivio = try Archivio(dati: chiaro)
     }
 
-    public func riassunto() -> Riassunto {
-        Riassunto(carta: carta, informazioni: archivio.informazioni())
+    public func riassuntoDellaCarta() -> RiassuntoDellaCarta {
+        RiassuntoDellaCarta(carta: carta, informazioni: archivio.informazioni())
     }
 
     public func apri(_ posto: String) throws -> Data {

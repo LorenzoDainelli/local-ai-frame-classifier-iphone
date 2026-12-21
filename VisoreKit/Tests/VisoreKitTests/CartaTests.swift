@@ -47,7 +47,7 @@ final class CartaTests: XCTestCase {
 
     func testIlRiassuntoVieneDalDatabaseCifrato() throws {
         let c = try carta(essenziale)
-        let r = Riassunto(carta: c, informazioni: [
+        let r = RiassuntoDellaCarta(carta: c, informazioni: [
             "telefono": "iPhone", "quanti_scatti": "5", "quanti_video": "1",
             "dal_giorno": "2021-03-14", "al_giorno": "2021-04-02",
         ])
@@ -65,7 +65,7 @@ final class CartaTests: XCTestCase {
         campi["quanti_video"] = 2
         campi["dal_giorno"] = "2020-01-01"
         campi["al_giorno"] = "2020-01-02"
-        let r = Riassunto(carta: try carta(campi), informazioni: ["quanti_scatti": "7"])
+        let r = RiassuntoDellaCarta(carta: try carta(campi), informazioni: ["quanti_scatti": "7"])
         XCTAssertEqual(r.telefono, "iPhone")
         XCTAssertEqual(r.quantiVideo, 2)
         XCTAssertEqual(r.dalGiorno, "2020-01-01")

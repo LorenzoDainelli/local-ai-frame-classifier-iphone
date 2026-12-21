@@ -18,11 +18,11 @@ final class PacchettoDiProvaTests: XCTestCase {
     func testIlPacchettoDelPcSiApreEDiceLeStesseCose() throws {
         let p = try Pacchetto(cartella: cartella, password: "tre parole che ricordi")
         let a = try atteso()
-        XCTAssertEqual(p.riassunto().quantiScatti, a["quanti"] as? Int)
+        XCTAssertEqual(p.riassuntoDellaCarta().quantiScatti, a["quanti"] as? Int)
         let informazioni = a["informazioni"] as! [String: String]
-        XCTAssertEqual(p.riassunto().quantiVideo, Int(informazioni["quanti_video"] ?? ""))
-        XCTAssertEqual(p.riassunto().dalGiorno, informazioni["dal_giorno"])
-        XCTAssertEqual(p.riassunto().alGiorno, informazioni["al_giorno"])
+        XCTAssertEqual(p.riassuntoDellaCarta().quantiVideo, Int(informazioni["quanti_video"] ?? ""))
+        XCTAssertEqual(p.riassuntoDellaCarta().dalGiorno, informazioni["dal_giorno"])
+        XCTAssertEqual(p.riassuntoDellaCarta().alGiorno, informazioni["al_giorno"])
         let scatti = try p.archivio.scatti()
         let attesi = a["scatti"] as! [[String: Any]]
         XCTAssertEqual(scatti.map(\.id), attesi.map { Int64($0["id"] as! Int) })
@@ -84,7 +84,7 @@ final class PacchettoDiProvaTests: XCTestCase {
         XCTAssertEqual(p.carta.quantiVideo, 0)
         XCTAssertEqual(p.carta.dalGiorno, "")
         XCTAssertEqual(p.carta.alGiorno, "")
-        XCTAssertEqual(p.riassunto().telefono, "iPhone")
+        XCTAssertEqual(p.riassuntoDellaCarta().telefono, "iPhone")
     }
 
     func testLaPasswordSbagliataNonApreIlPacchettoDelPc() {

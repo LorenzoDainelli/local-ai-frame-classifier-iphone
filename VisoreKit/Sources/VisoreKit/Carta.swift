@@ -57,7 +57,7 @@ public struct Carta: Codable, Equatable {
     }
 }
 
-public struct Riassunto: Equatable {
+public struct RiassuntoDellaCarta: Equatable {
     public var telefono: String
     public var quantiScatti: Int
     public var quantiVideo: Int
