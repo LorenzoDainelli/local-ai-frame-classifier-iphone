@@ -22,6 +22,10 @@ public final class Pacchetto {
         self.archivio = try Archivio(dati: chiaro)
     }
 
+    public func riassunto() -> Riassunto {
+        Riassunto(carta: carta, informazioni: archivio.informazioni())
+    }
+
     public func apri(_ posto: String) throws -> Data {
         guard Pacchetto.postoSicuro(posto) else { throw ErroreVisore.fileEstraneo }
         return try chiave.decifra(Data(contentsOf: cartella.appendingPathComponent(posto)), posto: posto)
