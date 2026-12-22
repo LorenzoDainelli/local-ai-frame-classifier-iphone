@@ -972,7 +972,7 @@ enum ArgomentoImpostazioni: String, Hashable, CaseIterable {
     var fatti: [(String, String, String?)] {
         switch self {
         case .firma: [
-            ("arrow.clockwise", "Si rinnova con AltStore", "Avvia AltServer sul portatile"),
+            ("arrow.clockwise", "Si rinnova con AltStore", "Avvia AltServer sul fisso o sul portatile"),
             ("checkmark", "Rinnovare non tocca niente", "Il pacchetto resta com'è"),
             ("exclamationmark.triangle", "Non cancellare l'app", "Porterebbe via il pacchetto: andrebbe ricopiato tutto dal PC"),
         ]

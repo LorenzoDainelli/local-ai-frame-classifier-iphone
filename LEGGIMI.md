@@ -15,7 +15,7 @@ si copia così com'è nella radice del deposito nuovo. Il flusso
 `.github/workflows/costruisci.yml` gira su un Mac di GitHub (gratis sui
 depositi pubblici), fa le prove di VisoreKit, costruisce `Visore.ipa` senza
 firma e lo mette nel rilascio «ultima» insieme a `sorgente.json`, la
-sorgente per AltStore. Si installa con AltStore (AltServer sul fisso, regola
+sorgente per AltStore. Si installa con AltStore (AltServer sul fisso o sul portatile, regola
 589): aggiunta la sorgente, le versioni nuove arrivano con un tocco.
 
 ## Face ID
