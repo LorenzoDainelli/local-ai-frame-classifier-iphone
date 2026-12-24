@@ -1,7 +1,7 @@
-# Visore per iPhone
+# LocBox per iPhone
 
-Il Visore mostra sull'iPhone l'archivio di
-[Local AI Frame Classifier](https://github.com/LorenzoDainelli/local-ai-frame-classifier-rilasci),
+Quest'app mostra sull'iPhone l'archivio di
+[LocBox](https://github.com/LorenzoDainelli/local-ai-frame-classifier-rilasci),
 il programma per Windows che ordina foto e video. Funziona senza connessione:
 le foto arrivano dal computer col cavo e restano cifrate sul telefono.
 
@@ -30,7 +30,7 @@ Serve un iPhone con iOS 18 o più recente, un computer con
    https://github.com/LorenzoDainelli/local-ai-frame-classifier-iphone/releases/download/ultima/sorgente.json
    ```
 
-3. Installa **Visore** dalla sorgente. Le versioni nuove arrivano da lì, con un
+3. Installa **LocBox** dalla sorgente. Le versioni nuove arrivano da lì, con un
    tocco.
 
 La firma gratuita dura sette giorni: AltStore la rinnova, e rinnovarla non
@@ -42,7 +42,7 @@ ricopiato dal computer.
 Sul computer serve anche l'app **Dispositivi Apple** (o iTunes). Collega l'iPhone
 col cavo e, nel programma sul computer, apri **Dispositivi**.
 Lì scegli cosa portare e fai partire la copia. Le volte dopo passa solo quello
-che è cambiato. Mentre arriva, il Visore lo dice e aspetta.
+che è cambiato. Mentre arriva, l'app lo dice e aspetta.
 
 ## Privacy
 
@@ -61,11 +61,11 @@ che è cambiato. Mentre arriva, il Visore lo dice e aspetta.
 
 | Cartella | Cosa c'è |
 |---|---|
-| `VisoreKit/` | il cuore, senza schermate: apre il pacchetto, decifra i file, legge i dati |
-| `Visore/` | l'app in SwiftUI |
-| `VisoreProve/` | le prove delle schermate |
+| `LocBoxKit/` | il cuore, senza schermate: apre il pacchetto, decifra i file, legge i dati |
+| `LocBox/` | l'app in SwiftUI |
+| `LocBoxProve/` | le prove delle schermate |
 | `strumenti/` | gli strumenti per le prove e per la sorgente di AltStore |
 
-Le prove del cuore girano su un Mac con `swift test` dentro `VisoreKit/`.
-`.github/workflows/costruisci.yml` fa le prove e costruisce `Visore.ipa` su un
+Le prove del cuore girano su un Mac con `swift test` dentro `LocBoxKit/`.
+`.github/workflows/costruisci.yml` fa le prove e costruisce `LocBox.ipa` su un
 Mac di GitHub.

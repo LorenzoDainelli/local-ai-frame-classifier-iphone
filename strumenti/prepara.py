@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fai_icona  # noqa: E402
 
-ICONA = RADICE / "Visore" / "Assets.xcassets" / "AppIcon.appiconset" / "icona.png"
+ICONA = RADICE / "LocBox" / "Assets.xcassets" / "AppIcon.appiconset" / "icona.png"
 
 
 def spacchetta(testo: str, dove: Path) -> Path:

@@ -1,19 +1,19 @@
-# Visore per iPhone
+# LocBox per iPhone
 
-- `VisoreKit/`: il cuore, senza schermate. Apre il pacchetto fatto dal computer
+- `LocBoxKit/`: il cuore, senza schermate. Apre il pacchetto fatto dal computer
   (stessa password del forziere), decifra i file a blocchi e legge `dati.db`.
-- `Visore/`: l'app SwiftUI (sblocco, galleria, ricerca).
+- `LocBox/`: l'app SwiftUI (sblocco, galleria, ricerca).
 - `strumenti/fai_vettori.py`: rifà i file finti delle prove con il codice del
   computer. `prove/test_vettori_iphone.py` controlla che restino giusti.
 
-Le prove Swift si fanno su un Mac con `swift test` dentro `VisoreKit/`.
+Le prove Swift si fanno su un Mac con `swift test` dentro `LocBoxKit/`.
 
 ## Deposito pubblico e costruzione
 
-Questa cartella è pronta per diventare il deposito pubblico del Visore:
+Questa cartella è pronta per diventare il deposito pubblico dell'app LocBox:
 si copia così com'è nella radice del deposito nuovo. Il flusso
 `.github/workflows/costruisci.yml` gira su un Mac di GitHub (gratis sui
-depositi pubblici), fa le prove di VisoreKit, costruisce `Visore.ipa` senza
+depositi pubblici), fa le prove di LocBoxKit, costruisce `LocBox.ipa` senza
 firma e lo mette nel rilascio «ultima» insieme a `sorgente.json`, la
 sorgente per AltStore. Si installa con AltStore (AltServer sul fisso o sul portatile, regola
 589): aggiunta la sorgente, le versioni nuove arrivano con un tocco.

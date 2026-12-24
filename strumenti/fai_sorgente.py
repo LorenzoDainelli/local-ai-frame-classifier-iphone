@@ -26,12 +26,12 @@ def permessi(progetto: Path = PROGETTO) -> dict:
 def sorgente(versione: str, numero: str, minimo: str, ipa: Path, repo: str) -> dict:
     scarica = f"{repo}/releases/download/ultima"
     return {
-        "name": "Visore",
+        "name": "LocBox",
         "identifier": "local.visore.sorgente",
         "apps": [{
-            "name": "Visore",
+            "name": "LocBox",
             "bundleIdentifier": "local.visore.app",
-            "developerName": "Officina",
+            "developerName": "LocBox",
             "localizedDescription": "Il tuo archivio di foto, cifrato, sull'iPhone.",
             "iconURL": f"{scarica}/icona.png",
             "appPermissions": {"entitlements": [], "privacy": permessi()},
@@ -39,7 +39,7 @@ def sorgente(versione: str, numero: str, minimo: str, ipa: Path, repo: str) -> d
                 "version": versione,
                 "buildVersion": numero,
                 "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "downloadURL": f"{scarica}/Visore.ipa",
+                "downloadURL": f"{scarica}/LocBox.ipa",
                 "size": ipa.stat().st_size,
                 "minOSVersion": minimo,
             }],

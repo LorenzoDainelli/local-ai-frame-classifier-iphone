@@ -1,28 +1,28 @@
-name: Visore
+name: LocBox
 options:
   bundleIdPrefix: local.visore
   deploymentTarget:
     iOS: "18.0"
 packages:
-  VisoreKit:
-    path: VisoreKit
+  LocBoxKit:
+    path: LocBoxKit
 targets:
-  Visore:
+  LocBox:
     type: application
     platform: iOS
     sources:
-      - path: Visore
+      - path: LocBox
       - path: Prova
         type: folder
         buildPhase: resources
       - path: PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
-      - package: VisoreKit
+      - package: LocBoxKit
     info:
-      path: Visore/Info.plist
+      path: LocBox/Info.plist
       properties:
-        CFBundleDisplayName: Visore
+        CFBundleDisplayName: LocBox
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [SourceSerif4.ttf]
@@ -38,23 +38,23 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "3.0"
         CURRENT_PROJECT_VERSION: "3"
-  VisoreProve:
+  LocBoxProve:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: VisoreProve
+      - path: LocBoxProve
     dependencies:
-      - target: Visore
+      - target: LocBox
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.visore.prove
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Visore
+        TEST_TARGET_NAME: LocBox
 schemes:
-  Visore:
+  LocBox:
     build:
       targets:
-        Visore: all
+        LocBox: all
     test:
       targets:
-        - VisoreProve
+        - LocBoxProve

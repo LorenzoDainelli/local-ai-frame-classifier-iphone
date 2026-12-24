@@ -20,7 +20,7 @@ jobs:
       - id: conta
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 strumenti/quanti_pezzi.py "$(python3 strumenti/le_mie_prove.py quante VisoreProve VisoreProve)"
+        run: python3 strumenti/quanti_pezzi.py "$(python3 strumenti/le_mie_prove.py quante LocBoxProve LocBoxProve)"
 
   simulatore:
     name: Prove sul simulatore, pezzo ${{ matrix.pezzo }} di ${{ needs.spazio.outputs.quanti }}
@@ -54,7 +54,7 @@ jobs:
           xcodegen generate
       - name: Costruisci per le prove
         run: |
-          xcodebuild build-for-testing -project Visore.xcodeproj -scheme Visore -configuration Release \
+          xcodebuild build-for-testing -project LocBox.xcodeproj -scheme LocBox -configuration Release \
             -destination "id=$SIMULATORE" CODE_SIGNING_ALLOWED=NO 2>&1 | tee costruzione.log | grep -E "error:|BUILD" || true
           grep -q "TEST BUILD SUCCEEDED" costruzione.log
       - name: Aspetta che il simulatore abbia finito di accendersi
@@ -64,9 +64,9 @@ jobs:
           echo "Pronto dopo $(( $(date +%s) - inizio )) secondi di attesa"
       - name: Prove sul simulatore
         run: |
-          scelte=$(python3 strumenti/le_mie_prove.py solo VisoreProve VisoreProve "${{ matrix.pezzo }}/${{ needs.spazio.outputs.quanti }}")
+          scelte=$(python3 strumenti/le_mie_prove.py solo LocBoxProve LocBoxProve "${{ matrix.pezzo }}/${{ needs.spazio.outputs.quanti }}")
           echo "$scelte"
-          xcodebuild test-without-building -project Visore.xcodeproj -scheme Visore -configuration Release -destination "id=$SIMULATORE" \
+          xcodebuild test-without-building -project LocBox.xcodeproj -scheme LocBox -configuration Release -destination "id=$SIMULATORE" \
             $scelte -resultBundlePath prove.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee prove.log | grep --line-buffered -E "error|failed|passed|Test Case|XCTAssert|crash|Fatal" || true
           grep -q "TEST EXECUTE SUCCEEDED\|TEST SUCCEEDED" prove.log
       - name: Schermate

@@ -1,7 +1,7 @@
-# Lo stile del Visore
+# Lo stile dell'app LocBox
 
 Approvato dall'utente il 21 novembre 2026 (bozza A, versione 3.0.24): «semplicemente
-impeccabile». Ogni cambio futuro al Visore segue questa linea. Se qualcosa qui non basta,
+impeccabile». Ogni cambio futuro all'app LocBox segue questa linea. Se qualcosa qui non basta,
 si fa una bozza, la si mostra all'utente e si aspetta che scelga.
 
 ## L'idea
@@ -9,17 +9,17 @@ si fa una bozza, la si mostra all'utente e si aspetta che scelga.
 - È lo stesso programma del fisso e del portatile, adattato al telefono: stessi colori,
   stesso carattere con le grazie, stessi tempi delle animazioni.
 - Le foto sono il centro. Tutto il resto è sobrio, caldo e leggero. Niente fronzoli.
-- Il tema segue l'iPhone (chiaro o scuro). Il Visore si usa in verticale e in orizzontale.
+- Il tema segue l'iPhone (chiaro o scuro). L'app LocBox si usa in verticale e in orizzontale.
 - La foto aperta si comporta esattamente come l'app Foto di iPhone. È la cosa più importante.
 
-## I mattoni (tutti in `Visore/Stile.swift`)
+## I mattoni (tutti in `LocBox/Stile.swift`)
 
 Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle schermate.
 
 - **Colori `Tinta`**: gli stessi di `officina/web/statici/css/fondamenta.css`, chiaro e
   scuro. Accento arancio terracotta. `alone` (accento leggero) fa da sfondo alle icone.
   Sopra le foto si usano i colori fissi (`carta`, `arancio`) e il vetro scuro.
-- **Carattere `Carattere`**: Source Serif 4 (licenza OFL, in `Visore/Caratteri`) per i
+- **Carattere `Carattere`**: Source Serif 4 (licenza OFL, in `LocBox/Caratteri`) per i
   titoli, le date e i nomi grandi. Il testo di sistema serve per le scritte piccole e i comandi.
 - **Movimento `Moto`**: `gesto` 180 ms, `passo` 260 ms, `scena` 360 ms, sempre con la curva
   (.2,.8,.2,1). `molla` serve per i rimbalzi piccoli e `foglio` per i fogli dal basso.
@@ -57,11 +57,11 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
 
 ## Le schermate
 
-- **Blocco**: il lucchetto, «Visore» grande in serif e la scadenza della firma. Il campo
+- **Blocco**: il lucchetto, «LocBox» grande in serif e la scadenza della firma. Il campo
   password è centrato e prende il bordo arancio quando è attivo. Il tasto Apri si riempie
   mentre controlla. Se la password è sbagliata o corta, il campo trema. In orizzontale le
   due metà stanno affiancate.
-  Finché non arriva il primo pacchetto vero, il Visore ricorda la prova con le foto finte e
+  Finché non arriva il primo pacchetto vero, l'app LocBox ricorda la prova con le foto finte e
   la apre con Face ID. Con il primo pacchetto vero la prova sparisce.
 - **Barra in basso**: la barra vera di iPhone (iOS 26, vetro liquido di sistema), bassa come
   in Foto, con solo **Scatti, Nodi, Persone**; la sezione scelta è arancio. Toccare di nuovo
@@ -113,7 +113,7 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
   aumentano (3, 7, 9, 25, 51). Le miniature compaiono sfumando, e tenendo premuto se ne vede
   l'anteprima. A destra c'è la barra per correre fra gli anni: in alto i più vecchi, in basso
   i più nuovi. Il modo di prima (dal più nuovo in alto, con le intestazioni dei giorni) resta
-  nel codice: si riaccende con `Griglia.comeIPhone = false` in `Visore/GrigliaNativa.swift`.
+  nel codice: si riaccende con `Griglia.comeIPhone = false` in `LocBox/GrigliaNativa.swift`.
   Le altre griglie (nodi, persone, raccolte, ricerca) restano come prima.
 - **Foto aperta**, come l'app Foto di iPhone:
   - in alto: il vetrino Indietro, la data e l'ora in serif, il vetrino Informazioni;
@@ -141,7 +141,7 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
     Mentre un video va, le foto vicine si preparano piano, per non rubargli forza.
   - **suono**: i video aperti e le live tenute premute suonano sempre, anche con l'iPhone
     in silenzioso. Se togli l'audio con l'altoparlante, restano muti anche i video dopo,
-    finché non esci dal Visore. Quello che parte muto da solo non ferma la musica che stai
+    finché non esci dall'app LocBox. Quello che parte muto da solo non ferma la musica che stai
     ascoltando. Togliere o mettere il suono non ferma e non fa scattare mai il video. Quando chiudi la foto il suono smette subito.
     Un video parte solo a animazione di apertura finita e con la pagina ferma su di lui:
     mai una partenza che poi ricomincia da capo.
@@ -204,7 +204,7 @@ Si usano sempre questi. Non si scrivono colori, caratteri o tempi a mano nelle s
 - Animazioni sempre: le cose compaiono sfumando o scivolando, mai di colpo. I tocchi
   importanti hanno la vibrazione leggera.
 - Le pagine lasciano spazio sotto (circa 100 pt) per la barra che galleggia.
-- Niente prove a misura di telefono per il programma del PC. Il Visore invece è per il
+- Niente prove a misura di telefono per il programma del PC. L'app LocBox invece è per il
   telefono, verticale e orizzontale.
 - Il compilatore è GitHub (macos-26 con Xcode 26). L'app parte da iOS 18: le funzioni di
   iOS 26 (il vetro) si usano solo con il ripiego per le versioni prima.
